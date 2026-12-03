@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security Scan Report</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 0;
+            background-color: #f5f5f5;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo img {
+            height: 50px;
+        }
+
+        h1,
+        h2 {
+            color: black;
+        }
+
+        .summary {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background: #e3e3e3;
+            border-radius: 5px;
+        }
+
+        .summary div {
+            padding: 10px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .critical {
+            color: red;
+        }
+
+        .high {
+            color: orange;
+        }
+
+        .medium {
+            color: gold;
+        }
+
+        .low {
+            color: green;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background: #555;
+            color: white;
+        }
+
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background: #555;
+            color: white;
+        }
+
+        .details {
+            display: none;
+        }
+
+        .toggle {
+            cursor: pointer;
+            color: blue;
+            text-decoration: underline;
+        }
+
+        .asset-grid {
+            display: flex;
+            flex-wrap: wrap;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .asset-card {
+            display: inline-block;
+            padding: 10px;
+            margin: 5px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+            transition: background 0.3s;
+        }
+
+        .asset-card:hover {
+            background-color: #e3f2fd;
+        }
+
+        .asset-card a {
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .sev-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        /* Table ke sabhi cells (th + td) ka background aur styling */
+        .sev-table th,
+        .sev-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+            /* Center text for all cells */
+            font-weight: bold;
+            color: black !important;
+            background-color: #f2f2f2;
+            /* Yahan apni pasand ka color set kar lo */
+        }
+
+        /* Table header (th) ke liye dark background */
+        .sev-table th {
+            background-color: #333;
+            color: white !important;
+        }
+
+        /* Style the Open Ports section */
+        .open-ports-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 0;
+        }
+
+        .port-capsule {
+            display: inline-block;
+            padding: 8px 12px;
+            margin: 4px;
+            border-radius: 15px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .footer-container {
+            position: relative;
+            /* Stamp ko footer ke andar position karne ke liye */
+            text-align: center;
+            padding: 10px;
+            background-color: #333;
+            color: white;
+            font-size: 14px;
+            margin-top: 20px;
+            border-radius: 5px;
+        }
+
+        .stamp-container {
+            position: absolute;
+            bottom: 10px;
+            /* Footer ke andar neeche */
+            right: 10px;
+            /* Footer ke bilkul right side */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stamp {
+            width: 150px;
+            /* Stamp ka size */
+            height: auto;
+            opacity: 0.8;
+            transform: rotate(-10deg);
+        }
+
+        .stamp-container p {
+            margin: 5px 0 0;
+            font-size: 12px;
+            font-weight: bold;
+            text-align: center;
+            color: white;
+        }
+
+        /* Cybersecurity-friendly, light-mode-friendly colors */
+        .port-capsule:nth-child(1) {
+            background-color: #d4edda;
+            color: #155724;
+        }
+
+        /* Soft Green */
+        .port-capsule:nth-child(2) {
+            background-color: #cce5ff;
+            color: #004085;
+        }
+
+        /* Light Blue */
+        .port-capsule:nth-child(3) {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+
+        /* Pale Yellow */
+        .port-capsule:nth-child(4) {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+
+        /* Soft Red */
+        .port-capsule:nth-child(5) {
+            background-color: #e2e3e5;
+            color: #383d41;
+        }
+
+        /* Neutral Gray */
+        .port-capsule:nth-child(6) {
+            background-color: #d1ecf1;
+            color: #0c5460;
+        }
+
+        /* Soft Cyan */
+        .port-capsule:nth-child(7) {
+            background-color: #f5c6cb;
+            color: #721c24;
+        }
+
+        /* Muted Rose */
+        .port-capsule:nth-child(8) {
+            background-color: #c3e6cb;
+            color: #155724;
+        }
+
+        /* Pastel Green */
+        .port-capsule:nth-child(9) {
+            background-color: #d6d8db;
+            color: #383d41;
+        }
+
+        /* Light Gray */
+        .port-capsule:nth-child(10) {
+            background-color: #ffebcd;
+            color: #8b4513;
+        }
+
+        /* Warm Beige */
+        .port-capsule:nth-child(11) {
+            background-color: #e8f0fe;
+            color: #174ea6;
+        }
+
+        /* Soft Google Blue */
+        .port-capsule:nth-child(12) {
+            background-color: #f4e8ff;
+            color: #6f42c1;
+        }
+        /* Light Purple */
+
+        /* Vulnerability UI Styles */
+        .cve-tables-wrap {
+            margin-top: 15px;
+            margin-bottom: 15px;
+        }
+        .epss-dark-card {
+            background: #ffffff;
+            color: #000000;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border: 1px solid #e0e0e0;
+        }
+        .epss-header-row {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+        }
+        .epss-header-row div {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .epss-header-row .lbl {
+            font-size: 0.8em;
+            color: #555555;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        .epss-header-row .val {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #0b0c0b;
+        }
+        .report-table-cve {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 15px;
+        }
+        .report-table-cve th, .report-table-cve td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+            background-color: #ffffff; /* reset from generic table style */
+            color: #333 !important;
+        }
+        .report-table-cve th {
+            background: #e9ecef;
+            font-weight: bold;
+        }
+        .cvss-score-visual {
+            background: #ffffff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .cvss-charts-row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+        }
+        .cvss-mini-panel, .cvss-mini-panel-big {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            border: 1px solid #e9ecef;
+        }
+        .cvss-mini-panel {
+            flex: 1;
+        }
+        .cvss-mini-panel-big {
+            flex: 2;
+        }
+        .cvss-chart-area, .cvss-chart-area-big {
+            height: 100px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #ccc;
+            padding-bottom: 5px;
+        }
+        .cvss-bars-3 {
+            display: flex;
+            gap: 15px;
+            height: 100%;
+            align-items: flex-end;
+        }
+        .cvss-bar {
+            width: 25px;
+            border-radius: 4px 4px 0 0;
+            position: relative;
+            display: flex;
+            justify-content: center;
+        }
+        .cvss-bar .val {
+            position: absolute;
+            top: -20px;
+            font-size: 0.8em;
+            font-weight: bold;
+            color: #333;
+        }
+        .cvss-bar.green { background: #4cd137; }
+        .cvss-bar.blue { background: #00a8ff; }
+        .cvss-bar.muted { background: #dcdde1; }
+        .cvss-bar-labels {
+            display: flex;
+            justify-content: space-around;
+            font-size: 0.8em;
+            color: #555;
+            font-weight: bold;
+        }
+        .cvss-summary-text {
+            font-size: 0.9em;
+            color: #333;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 style="font-size: 54px;">Scan Blueprint</h1>
+            <div class="logo">
+                <!-- <img src="Meridian-logo-blue.png" alt="Company Logo"> -->
+                <img src="https://edutech.blob.core.windows.net/site/SecurityAstra 2.svg" alt="Company Logo"
+                    style="width: 150px; height: auto;">
+
+            </div>
+        </div>
+        <p><strong>Scan Date:</strong> {{ SCAN_DATE }}</p>
+        <p><strong>Target: </strong>{{ TARGET }}</p>
+
+        <h2>Summary</h2>
+
+        <!-- <p>Vulnerability Assessment and Penetration Testing (VAPT)is a comprehensive security evaluation process that identifies and mitigates potential vulnerabilities in an organization's IT infrastructure. The assessment phase involves scanning systems, networks, and applications to detect security weaknesses, while the penetration testing phase simulates real-world cyberattacks to exploit these vulnerabilities and assess their impact.</p> -->
+        <!-- <p>The purpose of this vulnerability assessment is to identify potential security risks in the target environment. The audit was conducted on  <strong>{{ SCAN_DATE }}</strong>.During the assessment, <strong>{{TOTAL_VULNS}} unique vulnerabilities</strong> were discovered, categorized by severity levels. Critical, high, and medium severity vulnerabilities were found across the target system, highlighting potential security risks that require immediate attention. This report provides a detailed breakdown of these findings, along with recommended remediation steps to enhance the overall security posture.</p> -->
+        {{ EXECUTIVE_SUMMARY }}
+        <div class="sev-table">
+            {{ SEVERITY_TABLE }}
+        </div>
+        {{ SECURITY_SUMMARY }}
+        <h2>Target Information </h2>
+        {{ WHOIS_TABLE }}
+        <!-- <h3>IP address </h3> {{ NSLOOKUP_TABLE }}
+        <h3>Waf Detected </h3> {{ WAF_RESULTS }} -->
+        <h3>Sub-domain Enumeration</h3>
+        <p>Sub-domain enumeration helps identify all public-facing assets, including hidden or unmanaged subdomains, which are often targeted by attackers for unauthorized access or data exposure.</p>
+        <div class="asset-grid">
+            {{ ASSET_RESULTS }}
+        </div>
+        <h3>Security Headers analysis</h3> 
+        {{ SECURITY_HEADERS }}
+        <h3>Ports Exposed</h3>
+        <p>Exposed ports analysis identifies which network entry points are accessible from the internet, helping detect unnecessary or risky services that could be exploited.</p>
+        <ul class="open-ports-list">
+            <style>
+                .port-hidden {
+                    background-color: #eee;
+                    color: #aaa;
+                    font-style: italic;
+                    user-select: none;
+                    pointer-events: none;
+                }
+            </style>
+            {{ OPEN PORTS }}
+
+        </ul>
+        {{DNS RECORDS}}
+        {{ VULN_RESULTS }}
+        <h2>Conclusion</h2>
+
+        {{ CONCLUSION }}
+
+        <br>
+        <br>
+        <br>
+        <br>
+        <br>
+        <br>
+        <div class="footer-container">
+            <footer>
+                <p>Generated by <strong>Security Astra</strong> | Secure your business with our automated security
+                    scanning.</p>
+                <p><a href="https://securityastra.com" style="color: #f1c40f; text-decoration: none;">Get your own
+                        security scan today!</a></p>
+            </footer>
+
+            <div class="stamp-container">
+                <img src="https://edutech.blob.core.windows.net/site/stamp.png" alt="Official Stamp" class="stamp">
+                <p>Verified and Tested</p>
+            </div>
+        </div>
+        <!-- <table>
+            <tr>
+                <th>Vulnerability</th>
+                <th>Severity</th>
+                <th>Details</th>
+            </tr>
+            <tr>
+                <td>SQL Injection</td>
+                <td class="critical">Critical</td>
+                <td><span class="toggle" onclick="toggleDetails(0)">View</span></td>
+            </tr>
+            <tr class="details">
+                <td colspan="3">Found in login.php, potential data exposure.</td>
+            </tr>
+            <tr>
+                <td>Cross-Site Scripting</td>
+                <td class="high">High</td>
+                <td><span class="toggle" onclick="toggleDetails(1)">View</span></td>
+            </tr>
+            <tr class="details">
+                <td colspan="3">Reflected XSS in search bar.</td>
+            </tr>
+        </table> -->
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const ul = document.querySelector(".open-ports-list");
+            if (ul) {
+                let text = ul.innerHTML.trim();
+
+                // Split by comma and create spans
+                let ports = text.split(",").map(port => `<span class="port-capsule" style="display:inline-block;padding:5px 10px;margin:4px;border:1px solid #ccc;border-radius:8px;background:#f5f5f5;">${port.trim()}</span>`);
+
+                // Replace the raw text with formatted capsules
+                ul.innerHTML = ports.join("");
+            }
+        });
+
+        document.addEventListener("DOMContentLoaded", function () {
+            const rows = document.querySelectorAll(".sev-table tr"); // Select all rows
+
+            rows.forEach(tr => {
+                let firstCell = tr.querySelector("td:first-child"); // First column
+                let allCells = tr.querySelectorAll("td"); // All columns
+
+                if (firstCell) {
+                    let text = firstCell.textContent.trim().toLowerCase();
+                    let bgColor = "";
+                    let textColor = "white"; // Default text color
+
+                    // Set color based on severity
+                    if (text.includes("critical")) {
+                        bgColor = "#e74c3c"; // Red
+                    } else if (text.includes("high")) {
+                        bgColor = "#e67e22"; // Orange
+                    } else if (text.includes("medium")) {
+                        bgColor = "#f1c40f"; // Softer Yellow
+                        textColor = "black"; // Ensure readability
+                    } else if (text.includes("low")) {
+                        bgColor = "#2ecc71"; // Green
+                    }
+
+                    // Apply background color to all cells in the row
+                    allCells.forEach(td => {
+                        td.style.backgroundColor = bgColor;
+                        td.style.color = textColor; // Apply text color dynamically
+                    });
+                }
+            });
+        });
+
+    </script>
+</body>
+
+</html>

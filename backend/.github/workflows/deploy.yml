@@ -1,0 +1,147 @@
+name: Deploy Security Astra Backend
+
+on:
+  push:
+    branches:
+      - development
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+  ECS_SERVICE: ${{ secrets.ECS_SERVICE }}
+  ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
+  CONTAINER_NAME: astra-backend-prod
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build Docker Image
+        run: |
+          docker build -t $ECR_REPOSITORY:${{ github.sha }} .
+
+      - name: Tag Docker Image
+        run: |
+          docker tag $ECR_REPOSITORY:${{ github.sha }} \
+          ${{ steps.login-ecr.outputs.registry }}/$ECR_REPOSITORY:${{ github.sha }}
+
+      - name: Push Docker Image
+        run: |
+          docker push \
+          ${{ steps.login-ecr.outputs.registry }}/$ECR_REPOSITORY:${{ github.sha }}
+
+      - name: Generate ECS Task Definition
+        run: |
+          cat <<EOF > task-definition.json
+          {
+            "family": "security-astra-task",
+            "executionRoleArn": "arn:aws:iam::287730026846:role/ecsTaskExecutionRole",
+            "networkMode": "awsvpc",
+            "containerDefinitions": [
+              {
+                "name": "astra-backend-prod",
+                "image": "${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}",
+                "cpu": 0,
+                "essential": true,
+                "portMappings": [
+                  {
+                    "containerPort": 5032,
+                    "hostPort": 5032,
+                    "protocol": "tcp"
+                  }
+                ],
+                "environment": [
+                  {
+                    "name": "MONGO_URI",
+                    "value": "${{ secrets.MONGO_URI }}"
+                  },
+                  {
+                    "name": "DB_NAME",
+                    "value": "${{ secrets.DB_NAME }}"
+                  },
+                  {
+                    "name": "PORT",
+                    "value": "${{ secrets.PORT }}"
+                  },
+                  {
+                    "name": "INTERFACE_URL",
+                    "value": "${{ secrets.INTERFACE_URL }}"
+                  },
+                  {
+                    "name": "JWT_SECRET",
+                    "value": "${{ secrets.JWT_SECRET }}"
+                  },
+                  {
+                    "name": "JWT_ALGORITHM",
+                    "value": "${{ secrets.JWT_ALGORITHM }}"
+                  },
+                  {
+                    "name": "JWT_EXPIRATION_MINUTES",
+                    "value": "${{ secrets.JWT_EXPIRATION_MINUTES }}"
+                  },
+                  {
+                    "name": "PREMIUM_KEY",
+                    "value": "${{ secrets.PREMIUM_KEY }}"
+                  },
+                  {
+                    "name": "CLOUD_ENV",
+                    "value": "${{ secrets.CLOUD_ENV }}"
+                  },
+                  {
+                    "name": "HOST",
+                    "value": "${{ secrets.HOST }}"
+                  },
+                  {
+                    "name": "AZURE_COMMUNICATION_CONNECTION_STRING",
+                    "value": "${{ secrets.AZURE_COMMUNICATION_CONNECTION_STRING }}"
+                  },
+                  {
+                    "name": "ACS_SENDER_EMAIL",
+                    "value": "${{ secrets.ACS_SENDER_EMAIL }}"
+                  },
+                  {
+                    "name": "BACKEND_URL",
+                    "value": "${{ secrets.BACKEND_URL }}"
+                  }
+                ],
+                "logConfiguration": {
+                  "logDriver": "awslogs",
+                  "options": {
+                    "awslogs-group": "/ecs/security-astra-task",
+                    "awslogs-create-group": "true",
+                    "awslogs-region": "ap-south-1",
+                    "awslogs-stream-prefix": "ecs"
+                  }
+                }
+              }
+            ],
+            "requiresCompatibilities": [
+              "FARGATE"
+            ],
+            "cpu": "4096",
+            "memory": "8192"
+          }
+          EOF
+
+      - name: Deploy ECS Task Definition
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: task-definition.json
+          service: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true

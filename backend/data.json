@@ -1,0 +1,58 @@
+[
+  {
+    "name": "Host Discovery",
+    "description": "Detects all active hosts and services.",
+    "type": "Discovery",
+    "image": "/images/host.png",
+    "coming_soon": true,
+    "premium_feat": false
+  },
+  {
+    "name": "Ping Only",
+    "description": "Identifies open ports on a target system.",
+    "type": "Discovery",
+    "image": "/images/ping.png",
+    "coming_soon": true,
+    "premium_feat": false
+  },
+  {
+    "name": "Network Scan",
+    "description": "Lists high-risk vulnerabilities in your assets.",
+    "type": "Vulnerabilities",
+    "image": "/images/network2.png",
+    "coming_soon": false,
+    "premium_feat": false
+  },
+  {
+    "name": "ISO",
+    "description": "Monitors private network addresses.",
+    "type": "Compliance",
+    "image": "/images/ISO.png",
+    "coming_soon": true,
+    "premium_feat": false
+  },
+  {
+    "name": "SOC2",
+    "description": "Tracks public-facing IPs for security risks.",
+    "type": "Compliance",
+    "image": "/images/SOC.png",
+    "coming_soon": true,
+    "premium_feat": false
+  },
+  {
+    "name": "Web Application",
+    "description": "Checks if critical security patches are missing.",
+    "type": "Vulnerabilities",
+    "image": "/images/webscan.png",
+    "coming_soon": false,
+    "premium_feat": true
+  },
+  {
+    "name": "Endpoint Scan",
+    "description": "Identifies outdated software, misconfigurations, and security flaws on endpoints",
+    "type": "Vulnerabilities",
+    "image": "/images/endpoint.png",
+    "coming_soon": true,
+    "premium_feat": false
+  }
+]

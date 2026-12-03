@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Security Scan Blueprint</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 0;
+            background-color: #f5f5f5;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0px 0px 10px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo img {
+            width: 150px;
+            height: auto;
+        }
+
+        h1, h2 {
+            color: black;
+        }
+
+        .summary {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background: #e3e3e3;
+            border-radius: 5px;
+        }
+
+        .critical { color: red; }
+        .high { color: orange; }
+        .medium { color: gold; }
+        .low { color: green; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background: #302f2f;
+            color: white;
+        }
+
+        .toggle {
+            cursor: pointer;
+            color: blue;
+            text-decoration: underline;
+        }
+
+        /* Asset cards */
+        .asset-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .asset-card {
+            background-color: #f4f4f4;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            text-align: center;
+            font-size: 16px;
+        }
+
+        .asset-card:hover {
+            background-color: #e0e0e0;
+            cursor: pointer;
+        }
+
+        /* Severity table */
+        .sev-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .sev-table th, .sev-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+            font-weight: bold;
+            background-color: #2c2b2bff;
+            color: black;
+        }
+
+        .sev-table th {
+            background-color: #333;
+            color: white;
+        }
+
+        /* Open ports */
+        .open-ports-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 0;
+        }
+
+        .port-capsule {
+            padding: 8px 12px;
+            border-radius: 15px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .port-capsule:nth-child(1) { background:#d4edda; color:#155724; }
+        .port-capsule:nth-child(2) { background:#cce5ff; color:#004085; }
+        .port-capsule:nth-child(3) { background:#fff3cd; color:#856404; }
+        .port-capsule:nth-child(4) { background:#f8d7da; color:#721c24; }
+        .port-capsule:nth-child(5) { background:#e2e3e5; color:#383d41; }
+        .port-capsule:nth-child(6) { background:#d1ecf1; color:#0c5460; }
+        .port-capsule:nth-child(7) { background:#f5c6cb; color:#721c24; }
+        .port-capsule:nth-child(8) { background:#c3e6cb; color:#155724; }
+        .port-capsule:nth-child(9) { background:#d6d8db; color:#383d41; }
+        .port-capsule:nth-child(10) { background:#ffebcd; color:#8b4513; }
+
+        /* Footer */
+        .footer-container {
+            position: relative;
+            text-align: center;
+            padding: 10px;
+            background-color: #333;
+            color: white;
+            margin-top: 20px;
+            border-radius: 5px;
+        }
+
+        .stamp-container {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            text-align: center;
+        }
+
+        .stamp {
+            width: 150px;
+            opacity: 0.8;
+            transform: rotate(-10deg);
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <div class="header">
+        <h1 style="font-size:54px;">Network Scan Blueprint</h1>
+        <div class="logo">
+            <img src="https://edutech.blob.core.windows.net/site/SecurityAstra 2.svg" alt="Company Logo">
+        </div>
+    </div>
+
+    <p><strong>Scan Date:</strong> {{ SCAN_DATE }}</p>
+    <p><strong>Target:</strong> {{ TARGET }}</p>
+
+    <h2>Summary</h2>
+    {{ EXECUTIVE_SUMMARY }}
+
+    <div class="sev-table">
+        {{ SEVERITY_TABLE }}
+    </div>
+
+    {{ ACTIVE_HOSTS }}
+
+    {{ HTTP_SERVICES }}
+
+    {{ SMB_AND_SNMP }}
+
+    {{ SSL_TLS }}
+
+    {{ TRACEROUTE }}
+    
+    {{ SEVICES_DEVICES }}
+   
+    {{ VULN_RESULTS }}
+    
+
+    <h2>Conclusion</h2>
+    {{ CONCLUSION }}
+
+    <div class="footer-container">
+        <footer>
+            <p>Generated by <strong>Security Astra</strong></p>
+            <p>
+                <a href="https://securityastra.com" style="color:#f1c40f;text-decoration:none;">
+                    Get your own security scan today!
+                </a>
+            </p>
+        </footer>
+
+        <div class="stamp-container">
+            <img src="https://edutech.blob.core.windows.net/site/stamp.png" class="stamp">
+            <p>Verified and Tested</p>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const ul = document.querySelector(".open-ports-list");
+    if (ul) {
+        const ports = ul.innerHTML.trim().split(",");
+        ul.innerHTML = ports.map(p =>
+            `<span class="port-capsule">${p.trim()}</span>`
+        ).join("");
+    }
+
+    document.querySelectorAll(".sev-table tr").forEach(tr => {
+        const first = tr.querySelector("td:first-child");
+        if (!first) return;
+
+        const text = first.textContent.toLowerCase();
+        let bg = "", color = "white";
+
+        if (text.includes("critical")) bg = "#e74c3c";
+        else if (text.includes("high")) bg = "#e67e22";
+        else if (text.includes("medium")) { bg = "#f1c40f"; color = "black"; }
+        else if (text.includes("low")) bg = "#2ecc71";
+
+        tr.querySelectorAll("td").forEach(td => {
+            td.style.backgroundColor = bg;
+            td.style.color = color;
+        });
+    });
+
+});
+</script>
+
+</body>
+</html>

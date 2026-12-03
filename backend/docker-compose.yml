@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    ports:
+      - "5032:5032"
+    env_file: .env
+    environment:
+      - CLOUD_ENV=true
+    restart: unless-stopped
+    volumes:
+      - .:/app
+
