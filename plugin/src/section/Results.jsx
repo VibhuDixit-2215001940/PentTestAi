@@ -2,35 +2,37 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import html2pdf from "html2pdf.js";
-import { HiChevronDown } from "react-icons/hi2";
+import {
+  HiCheckCircle,
+  HiChevronDown,
+  HiExclamationTriangle,
+  HiShieldCheck,
+  HiXCircle,
+} from "react-icons/hi2";
 import { getAPI } from "../caller/axiosUrls";
 import { formatDateAMPM, formatElapsedTime } from "../utils/validators";
 import LogoMark from "../assets/PentestAI.svg";
 import { WavePanel } from "../components/SoftCardWaves";
-import ScanReportDocument, { extractReportMeta } from "../components/ScanReportDocument";
+import {
+  deriveRiskLevel,
+  normalizeApiFindings,
+  parseScanReport,
+} from "../utils/parseScanReport";
 
 const severityTone = (severity = "") => {
   const s = String(severity).toLowerCase();
   if (s.includes("critical")) return "bg-red-50 text-red-700 ring-red-200";
   if (s.includes("high")) return "bg-orange-50 text-orange-800 ring-orange-200";
-  if (s.includes("medium")) return "bg-amber-50 text-amber-800 ring-amber-200";
+  if (s.includes("medium") || s.includes("elevated")) return "bg-amber-50 text-amber-800 ring-amber-200";
   if (s.includes("low")) return "bg-emerald-50 text-emerald-800 ring-emerald-200";
   return "bg-canvas text-mute ring-line";
 };
-
-const normalizeFindings = (raw) => {
-  if (Array.isArray(raw)) {
-    return raw.filter((v) => v && typeof v === "object" && (v.name || v.title || v.vulnerability));
-  }
-  return [];
-};
-
-const findingTitle = (v) => v?.name || v?.title || v?.vulnerability || "Unnamed finding";
 
 const Results = () => {
   const navigate = useNavigate();
   const { scanId, resultId } = useParams();
   const [searchQuery, setSearchQuery] = useState("");
+  const [severityFilter, setSeverityFilter] = useState("All");
   const [exportOpen, setExportOpen] = useState(false);
   const [fullData, setFullData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -55,44 +57,69 @@ const Results = () => {
     };
   }, [resultId]);
 
-  const reportMeta = useMemo(
-    () => extractReportMeta(fullData?.report || ""),
-    [fullData?.report]
-  );
+  const parsed = useMemo(() => parseScanReport(fullData?.report || ""), [fullData?.report]);
 
-  const findings = useMemo(
-    () => normalizeFindings(fullData?.vulnerabilities),
-    [fullData]
-  );
-
-  const vulns = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return findings;
-    return findings.filter((v) => {
-      const blob = `${findingTitle(v)} ${v?.severity || ""} ${v?.description || ""} ${v?.url || ""} ${v?.remediation || ""}`.toLowerCase();
-      return blob.includes(q);
-    });
-  }, [findings, searchQuery]);
+  const findings = useMemo(() => {
+    const fromApi = normalizeApiFindings(fullData?.vulnerabilities);
+    return fromApi.length ? fromApi : parsed.findings;
+  }, [fullData, parsed.findings]);
 
   const counts = useMemo(() => {
     const fromApi = fullData?.vulnerability_counts || {};
-    const merged = { ...reportMeta.severity, ...fromApi };
+    const base = { ...parsed.severity };
+    Object.entries(fromApi).forEach(([k, v]) => {
+      const key = String(k).toLowerCase().startsWith("info") ? "Info" : k;
+      if (v) base[key] = v;
+    });
+    if (!Object.values(base).some((n) => Number(n) > 0) && findings.length) {
+      findings.forEach((f) => {
+        const s = String(f.severity || "Info");
+        const key = /critical/i.test(s)
+          ? "Critical"
+          : /high/i.test(s)
+            ? "High"
+            : /medium/i.test(s)
+              ? "Medium"
+              : /low/i.test(s)
+                ? "Low"
+                : "Info";
+        base[key] = (base[key] || 0) + 1;
+      });
+    }
     return {
-      Critical: merged.Critical || 0,
-      High: merged.High || 0,
-      Medium: merged.Medium || 0,
-      Low: merged.Low || 0,
-      Info: merged.Info || merged.Informational || 0,
+      Critical: base.Critical || 0,
+      High: base.High || 0,
+      Medium: base.Medium || 0,
+      Low: base.Low || 0,
+      Info: base.Info || 0,
     };
-  }, [fullData, reportMeta]);
+  }, [fullData, parsed.severity, findings]);
 
   const totalFindings = useMemo(
-    () => Object.values(counts).reduce((a, b) => a + Number(b || 0), 0) || findings.length,
-    [counts, findings.length]
+    () => Object.values(counts).reduce((a, b) => a + Number(b || 0), 0),
+    [counts]
   );
 
+  const risk = useMemo(
+    () => deriveRiskLevel(counts, parsed.securityHeaders),
+    [counts, parsed.securityHeaders]
+  );
+
+  const filteredFindings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return findings.filter((v) => {
+      if (severityFilter !== "All") {
+        const s = String(v.severity || "");
+        if (!new RegExp(severityFilter, "i").test(s)) return false;
+      }
+      if (!q) return true;
+      const blob = `${v.name || ""} ${v.severity || ""} ${v.description || ""} ${v.url || ""} ${v.remediation || ""}`.toLowerCase();
+      return blob.includes(q);
+    });
+  }, [findings, searchQuery, severityFilter]);
+
   const withReportLogo = (html) =>
-    String(html).replace(/src=["']PentestAI\.svg["']/g, `src="${LogoMark}"`);
+    String(html).replace(/src=["']PentestAI\.svg["']/gi, `src="${LogoMark}"`);
 
   const handleDownload = () => {
     if (!fullData?.report) {
@@ -104,7 +131,6 @@ const Results = () => {
     container.style.width = "200mm";
     container.style.padding = "10mm";
     document.body.appendChild(container);
-
     html2pdf()
       .set({
         margin: [10, 3, 10, 3],
@@ -116,9 +142,7 @@ const Results = () => {
       })
       .from(container)
       .save()
-      .finally(() => {
-        container.remove();
-      });
+      .finally(() => container.remove());
   };
 
   const openPreview = () => {
@@ -149,16 +173,30 @@ const Results = () => {
   }
 
   const scanType = fullData.scan_type || "Web Application";
-  const statusLabel = fullData.is_failed || fullData.has_error
-    ? "Failed"
-    : fullData.is_completed
-      ? "Completed"
-      : "Pending";
-  const target = reportMeta.target || "—";
+  const statusLabel =
+    fullData.is_failed || fullData.has_error
+      ? "Failed"
+      : fullData.is_completed
+        ? "Completed"
+        : "Pending";
+  const target = parsed.target || "—";
+  const headerRows = parsed.securityHeaders.rows || [];
+  const presentHeaders = headerRows.filter((r) => r.present).length;
+  const missingHeaders = headerRows.filter((r) => !r.present).length;
+
+  const metricCards = [
+    { label: "Total", value: totalFindings, tone: "text-ink" },
+    { label: "Critical", value: counts.Critical, tone: "text-red-700" },
+    { label: "High", value: counts.High, tone: "text-orange-700" },
+    { label: "Medium", value: counts.Medium, tone: "text-amber-700" },
+    { label: "Low", value: counts.Low, tone: "text-emerald-700" },
+    { label: "Info", value: counts.Info, tone: "text-slate-600" },
+  ];
 
   return (
     <div className="rise space-y-8">
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+      {/* A. Header */}
+      <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
         <div>
           <button
             type="button"
@@ -167,29 +205,28 @@ const Results = () => {
           >
             ← Back to scan
           </button>
-          <p className="page-kicker">Report</p>
+          <p className="page-kicker">Security assessment</p>
           <h1 className="page-title">{fullData.scan_name || "Scan report"}</h1>
           <p className="page-sub break-all">
-            {target !== "—" ? (
+            {target !== "—" && (
               <>
                 Target · <span className="text-[#e2e8f0]">{target}</span>
                 {" · "}
               </>
-            ) : null}
-            Result · {String(resultId).slice(0, 18)}…
+            )}
+            {scanType} · {statusLabel}
+            {fullData.start_time ? ` · ${formatDateAMPM(fullData.start_time)}` : parsed.scanDate ? ` · ${parsed.scanDate}` : ""}
+            {fullData.start_time && fullData.end_time
+              ? ` · ${formatElapsedTime(fullData.start_time, fullData.end_time)}`
+              : ""}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 relative">
-          {findings.length > 0 && (
-            <input
-              className="field min-w-[220px]"
-              placeholder="Search findings"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          )}
+          <button type="button" className="btn btn-ghost" onClick={openPreview}>
+            Open HTML preview
+          </button>
           <button type="button" className="btn btn-ink" onClick={() => setExportOpen((v) => !v)}>
-            Export report
+            Export PDF
           </button>
           {exportOpen && (
             <div className="absolute right-0 top-12 z-20 w-48 rounded-2xl border border-line bg-panel p-2 shadow-lg on-panel text-ink">
@@ -204,165 +241,343 @@ const Results = () => {
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-5">
-        <WavePanel as="section" className="rounded-[24px] p-6" variant="glow">
-          <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Scan details</p>
-          <dl className="mt-4 space-y-3">
-            <div className="flex justify-between gap-4 border-b border-line pb-3">
-              <dt className="text-sm text-mute">Type</dt>
-              <dd className="text-sm font-semibold">{scanType}</dd>
-            </div>
-            <div className="flex justify-between gap-4 border-b border-line pb-3">
-              <dt className="text-sm text-mute">Target</dt>
-              <dd className="text-sm font-semibold text-right break-all max-w-[65%]">{target}</dd>
-            </div>
-            <div className="flex justify-between gap-4 border-b border-line pb-3">
-              <dt className="text-sm text-mute">Status</dt>
-              <dd className="text-sm font-semibold">{statusLabel}</dd>
-            </div>
-            <div className="flex justify-between gap-4 border-b border-line pb-3">
-              <dt className="text-sm text-mute">Started</dt>
-              <dd className="text-sm font-semibold">
-                {fullData.start_time ? formatDateAMPM(fullData.start_time) : reportMeta.scanDate || "—"}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4 border-b border-line pb-3">
-              <dt className="text-sm text-mute">Ended</dt>
-              <dd className="text-sm font-semibold">
-                {fullData.end_time ? formatDateAMPM(fullData.end_time) : "—"}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-sm text-mute">Elapsed</dt>
-              <dd className="text-sm font-semibold">
-                {fullData.start_time && fullData.end_time
-                  ? formatElapsedTime(fullData.start_time, fullData.end_time)
-                  : fullData.elapsed || "—"}
-              </dd>
-            </div>
-          </dl>
-        </WavePanel>
-
-        <section className="rounded-[24px] border border-white/15 bg-[#152018]/95 text-white p-6 backdrop-blur-sm">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.14em] text-white/50">Severity overview</p>
-              <p className="mt-2 font-display text-3xl font-semibold tracking-tight">{totalFindings}</p>
-              <p className="text-sm text-white/55">Total findings in assessment</p>
-            </div>
+      {/* C. Executive summary */}
+      <WavePanel className="rounded-[28px]" contentClassName="p-6 md:p-8" variant="glow">
+        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Executive summary</p>
+            <h2 className="mt-2 font-display text-2xl font-semibold text-ink tracking-tight">
+              Overall security posture
+            </h2>
+            <p className="mt-4 text-sm leading-relaxed text-[#3f4650] max-w-3xl">
+              {parsed.summary ||
+                (statusLabel === "Completed"
+                  ? "Assessment completed. Review severity metrics, security headers, and technical sections below for the full posture."
+                  : "Summary is not available for this result.")}
+            </p>
           </div>
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            {[
-              ["Critical", "bg-red-500/20 border-red-400/30"],
-              ["High", "bg-orange-500/15 border-orange-400/25"],
-              ["Medium", "bg-amber-500/15 border-amber-400/25"],
-              ["Low", "bg-emerald-500/15 border-emerald-400/25"],
-              ["Info", "bg-white/5 border-white/10"],
-            ].map(([label, tone]) => (
-              <div key={label} className={`rounded-2xl border px-3 py-3 ${tone}`}>
-                <p className="text-[11px] uppercase tracking-wide text-white/55">{label}</p>
-                <p className="mt-1 font-display text-2xl font-semibold">{counts[label] || 0}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      {findings.length > 0 && (
-        <section className="space-y-4">
-          <div>
-            <h2 className="font-display text-lg font-semibold shell-heading">Detailed findings</h2>
-            <p className="text-sm shell-muted">{vulns.length} shown · expand a row for remediation details</p>
-          </div>
-          <WavePanel className="rounded-[24px] overflow-hidden" variant="end">
-            {vulns.length === 0 ? (
-              <p className="p-8 text-center text-sm text-mute">No vulnerabilities matched.</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {vulns.map((v, i) => {
-                  const key = `${findingTitle(v)}-${i}`;
-                  const open = openFinding === key;
-                  return (
-                    <li key={key}>
-                      <button
-                        type="button"
-                        className="w-full text-left px-5 py-4 flex items-start gap-3 md:gap-5 hover:bg-canvas/50 transition"
-                        onClick={() => setOpenFinding(open ? null : key)}
-                        aria-expanded={open}
-                      >
-                        <span className={`shrink-0 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${severityTone(v?.severity)}`}>
-                          {v?.severity || "Info"}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-sm text-ink">{findingTitle(v)}</p>
-                          {(v?.url || v?.endpoint) && (
-                            <p className="mt-1 text-xs text-mute break-all">{v.url || v.endpoint}</p>
-                          )}
-                          {!open && v?.description && (
-                            <p className="mt-1 text-sm text-mute leading-relaxed line-clamp-2">{v.description}</p>
-                          )}
-                        </div>
-                        <HiChevronDown
-                          className={`mt-1 h-5 w-5 shrink-0 text-mute transition ${open ? "rotate-180" : ""}`}
-                        />
-                      </button>
-                      {open && (
-                        <div className="px-5 pb-5 md:pl-[5.5rem] space-y-3 text-sm">
-                          {v?.description && (
-                            <div>
-                              <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Description</p>
-                              <p className="mt-1 text-ink leading-relaxed">{v.description}</p>
-                            </div>
-                          )}
-                          {v?.impact && (
-                            <div>
-                              <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Impact</p>
-                              <p className="mt-1 text-ink leading-relaxed">{v.impact}</p>
-                            </div>
-                          )}
-                          {(v?.evidence || v?.proof) && (
-                            <div>
-                              <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Evidence</p>
-                              <pre className="mt-1 whitespace-pre-wrap rounded-xl bg-canvas border border-line p-3 text-xs text-ink overflow-x-auto">
-                                {v.evidence || v.proof}
-                              </pre>
-                            </div>
-                          )}
-                          {(v?.remediation || v?.recommendation || v?.solution) && (
-                            <div>
-                              <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Remediation</p>
-                              <p className="mt-1 text-ink leading-relaxed">
-                                {v.remediation || v.recommendation || v.solution}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+          <div className={`shrink-0 rounded-2xl border px-4 py-3 ${risk.tone}`}>
+            <p className="text-[11px] uppercase tracking-[0.14em] opacity-70">Risk level</p>
+            <p className="mt-1 font-display text-xl font-semibold">{risk.label}</p>
+            {parsed.securityHeaders.grade && (
+              <p className="mt-1 text-xs opacity-80">Headers grade · {parsed.securityHeaders.grade}</p>
             )}
+          </div>
+        </div>
+        {parsed.conclusion && (
+          <div className="mt-6 pt-5 border-t border-line/80">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Recommendations</p>
+            <p className="mt-2 text-sm leading-relaxed text-[#3f4650]">{parsed.conclusion}</p>
+          </div>
+        )}
+      </WavePanel>
+
+      {/* B. Metrics */}
+      <section className="space-y-3">
+        <div>
+          <h2 className="font-display text-lg font-semibold shell-heading">Security metrics</h2>
+          <p className="text-sm shell-muted">Counts from the generated assessment report</p>
+        </div>
+        <WavePanel
+          className="rounded-[24px]"
+          contentClassName="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-line/70"
+          variant="end"
+        >
+          {metricCards.map((m) => (
+            <div key={m.label} className="px-4 py-5">
+              <p className="text-[11px] uppercase tracking-[0.14em] text-mute">{m.label}</p>
+              <p className={`mt-2 font-display text-3xl font-semibold tracking-tight ${m.tone}`}>{m.value}</p>
+            </div>
+          ))}
+        </WavePanel>
+      </section>
+
+      {/* D. Security headers */}
+      {headerRows.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+            <div>
+              <h2 className="font-display text-lg font-semibold shell-heading">Security headers analysis</h2>
+              <p className="text-sm shell-muted">
+                {presentHeaders} present · {missingHeaders} missing
+                {parsed.securityHeaders.grade ? ` · grade ${parsed.securityHeaders.grade}` : ""}
+              </p>
+            </div>
+          </div>
+          <WavePanel className="rounded-[24px] overflow-hidden" variant="glow">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-line bg-white/50 text-left text-[11px] uppercase tracking-[0.12em] text-mute">
+                    <th className="px-5 py-3 font-semibold">Header</th>
+                    <th className="px-5 py-3 font-semibold">Status</th>
+                    <th className="px-5 py-3 font-semibold hidden md:table-cell">Value</th>
+                    <th className="px-5 py-3 font-semibold hidden lg:table-cell">Guidance</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line/80">
+                  {headerRows.map((row) => (
+                    <tr key={row.name} className="align-top hover:bg-white/40 transition">
+                      <td className="px-5 py-4">
+                        <p className="font-semibold text-ink font-mono text-[13px]">{row.name}</p>
+                        <p className="mt-1 text-xs text-mute lg:hidden">{row.explanation}</p>
+                      </td>
+                      <td className="px-5 py-4">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
+                            row.present
+                              ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                              : "bg-red-50 text-red-700 ring-red-200"
+                          }`}
+                        >
+                          {row.present ? (
+                            <HiCheckCircle className="h-3.5 w-3.5" />
+                          ) : (
+                            <HiXCircle className="h-3.5 w-3.5" />
+                          )}
+                          {row.present ? "Present" : "Missing"}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-mute hidden md:table-cell">{row.value}</td>
+                      <td className="px-5 py-4 hidden lg:table-cell">
+                        <p className="text-mute">{row.explanation}</p>
+                        {!row.present && (
+                          <p className="mt-1.5 text-ink/80">
+                            <span className="font-semibold">Remediation:</span> {row.remediation}
+                          </p>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </WavePanel>
         </section>
       )}
 
-      <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      {/* E. Findings */}
+      <section className="space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-semibold shell-heading">Full security assessment</h2>
+            <h2 className="font-display text-lg font-semibold shell-heading">Vulnerability findings</h2>
             <p className="text-sm shell-muted">
-              Same generated report used for HTML preview and PDF export — including Security Headers, DNS, ports, and conclusions.
+              {findings.length
+                ? `${filteredFindings.length} shown · expand a card for evidence and remediation`
+                : "No CVE findings were recorded for this assessment"}
             </p>
           </div>
-          <button type="button" className="btn btn-ghost" onClick={openPreview}>
-            Open HTML preview
-          </button>
+          {findings.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <input
+                className="field min-w-[200px]"
+                placeholder="Search findings"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              <select
+                className="field w-auto"
+                value={severityFilter}
+                onChange={(e) => setSeverityFilter(e.target.value)}
+              >
+                {["All", "Critical", "High", "Medium", "Low", "Info"].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
-        <WavePanel className="rounded-[28px] overflow-hidden" contentClassName="p-3 sm:p-5" variant="glow">
-          <ScanReportDocument reportHtml={fullData.report} />
+
+        <WavePanel className="rounded-[24px] overflow-hidden" variant="end">
+          {findings.length === 0 ? (
+            <div className="p-8 text-center">
+              <HiShieldCheck className="mx-auto h-8 w-8 text-emerald-600" />
+              <p className="mt-3 font-display font-semibold text-ink">No vulnerabilities listed</p>
+              <p className="mt-1 text-sm text-mute">
+                The generated report did not include CVE findings for this target.
+              </p>
+            </div>
+          ) : filteredFindings.length === 0 ? (
+            <p className="p-8 text-center text-sm text-mute">No findings matched your filters.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {filteredFindings.map((v, i) => {
+                const key = `${v.name}-${i}`;
+                const open = openFinding === key;
+                return (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      className="w-full text-left px-5 py-4 flex items-start gap-3 md:gap-5 hover:bg-canvas/50 transition"
+                      onClick={() => setOpenFinding(open ? null : key)}
+                      aria-expanded={open}
+                    >
+                      <span className={`shrink-0 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${severityTone(v.severity)}`}>
+                        {v.severity || "Info"}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-sm text-ink">{v.name}</p>
+                        {v.url && <p className="mt-1 text-xs text-mute break-all">{v.url}</p>}
+                        {!open && v.description && (
+                          <p className="mt-1 text-sm text-mute leading-relaxed line-clamp-2">{v.description}</p>
+                        )}
+                      </div>
+                      <HiChevronDown className={`mt-1 h-5 w-5 shrink-0 text-mute transition ${open ? "rotate-180" : ""}`} />
+                    </button>
+                    {open && (
+                      <div className="px-5 pb-5 md:pl-28 space-y-3 text-sm">
+                        {v.description && (
+                          <div>
+                            <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Description</p>
+                            <p className="mt-1 text-ink leading-relaxed">{v.description}</p>
+                          </div>
+                        )}
+                        {v.impact && (
+                          <div>
+                            <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Impact</p>
+                            <p className="mt-1 text-ink leading-relaxed">{v.impact}</p>
+                          </div>
+                        )}
+                        {v.evidence && (
+                          <div>
+                            <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Evidence</p>
+                            <pre className="mt-1 whitespace-pre-wrap rounded-xl bg-canvas border border-line p-3 text-xs text-ink overflow-x-auto">
+                              {v.evidence}
+                            </pre>
+                          </div>
+                        )}
+                        {v.remediation && (
+                          <div>
+                            <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Remediation</p>
+                            <p className="mt-1 text-ink leading-relaxed">{v.remediation}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </WavePanel>
       </section>
+
+      {/* F. Network / infra */}
+      {(parsed.portsChecked ||
+        parsed.ports.length > 0 ||
+        parsed.subdomains.length > 0 ||
+        parsed.waf ||
+        parsed.dns.length > 0) && (
+        <section className="space-y-4">
+          <div>
+            <h2 className="font-display text-lg font-semibold shell-heading">Network & infrastructure</h2>
+            <p className="text-sm shell-muted">Technical surface details available for this scan</p>
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-4">
+            {(parsed.portsChecked || parsed.ports.length > 0 || parsed.waf) && (
+              <section className="rounded-[24px] border border-white/15 bg-[#152018]/95 text-white p-6 backdrop-blur-sm space-y-5">
+                {parsed.waf && (
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.14em] text-white/50">WAF detection</p>
+                    <p className="mt-2 text-sm leading-relaxed text-white/85">{parsed.waf}</p>
+                  </div>
+                )}
+                {parsed.ports.length > 0 ? (
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.14em] text-white/50">Exposed ports</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {parsed.ports.map((p) => (
+                        <span
+                          key={p}
+                          className="inline-flex rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold"
+                        >
+                          {p}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : parsed.portsChecked ? (
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.14em] text-white/50">Exposed ports</p>
+                    <p className="mt-2 text-sm text-white/70">No open ports detected</p>
+                  </div>
+                ) : null}
+              </section>
+            )}
+
+            {parsed.subdomains.length > 0 && (
+              <WavePanel className="rounded-[24px]" contentClassName="p-6" variant="end">
+                <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Subdomains</p>
+                <ul className="mt-4 space-y-2">
+                  {parsed.subdomains.map((s) => (
+                    <li key={s} className="text-sm font-medium text-ink break-all border-b border-line/70 pb-2 last:border-0">
+                      {s}
+                    </li>
+                  ))}
+                </ul>
+              </WavePanel>
+            )}
+          </div>
+
+          {parsed.dns.length > 0 && (
+            <WavePanel className="rounded-[24px]" contentClassName="p-6 space-y-5" variant="glow">
+              <p className="text-[11px] uppercase tracking-[0.14em] text-mute">DNS configuration</p>
+              <div className="grid md:grid-cols-2 gap-4">
+                {parsed.dns.map((section) => (
+                  <div key={section.title} className="rounded-2xl border border-line/80 bg-white/55 p-4">
+                    <p className="font-display font-semibold text-ink">{section.title}</p>
+                    <ul className="mt-3 space-y-2">
+                      {section.records.slice(0, 6).map((r, idx) => (
+                        <li key={`${section.title}-${idx}`} className="text-sm">
+                          <div className="flex items-start gap-2">
+                            {r.configured ? (
+                              <HiCheckCircle className="mt-0.5 h-4 w-4 text-emerald-600 shrink-0" />
+                            ) : (
+                              <HiExclamationTriangle className="mt-0.5 h-4 w-4 text-amber-600 shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <p className="font-medium text-ink">{r.label}</p>
+                              <p className="text-xs text-mute break-words">{r.detail}</p>
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </WavePanel>
+          )}
+        </section>
+      )}
+
+      {/* G. Scan meta footer card */}
+      <WavePanel className="rounded-[24px]" contentClassName="p-6" variant="end">
+        <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Result metadata</p>
+        <dl className="mt-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+          <div>
+            <dt className="text-mute">Type</dt>
+            <dd className="mt-1 font-semibold text-ink">{scanType}</dd>
+          </div>
+          <div>
+            <dt className="text-mute">Status</dt>
+            <dd className="mt-1 font-semibold text-ink">{statusLabel}</dd>
+          </div>
+          <div>
+            <dt className="text-mute">Started</dt>
+            <dd className="mt-1 font-semibold text-ink">
+              {fullData.start_time ? formatDateAMPM(fullData.start_time) : parsed.scanDate || "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-mute">Reference</dt>
+            <dd className="mt-1 font-semibold text-ink break-all">{String(resultId).slice(0, 18)}…</dd>
+          </div>
+        </dl>
+      </WavePanel>
     </div>
   );
 };
