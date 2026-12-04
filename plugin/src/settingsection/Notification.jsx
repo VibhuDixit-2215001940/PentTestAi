@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { getAPI, postAPI } from "../caller/axiosUrls";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const Notification = () => {
   const [search, setSearch] = useState("");
@@ -50,7 +51,11 @@ const Notification = () => {
         <p className="page-sub">Mail-style feed — pick a thread on the left, read on the right.</p>
       </div>
 
-      <div className="rounded-[28px] border border-line bg-panel overflow-hidden min-h-[520px] grid lg:grid-cols-[0.95fr_1.25fr]">
+      <WavePanel
+        className="rounded-[28px] overflow-hidden min-h-[520px]"
+        contentClassName="min-h-[520px] grid lg:grid-cols-[0.95fr_1.25fr]"
+        variant="glow"
+      >
         <div className="border-b lg:border-b-0 lg:border-r border-line flex flex-col">
           <div className="p-4 border-b border-line">
             <input
@@ -115,7 +120,7 @@ const Notification = () => {
             </>
           )}
         </div>
-      </div>
+      </WavePanel>
     </div>
   );
 };

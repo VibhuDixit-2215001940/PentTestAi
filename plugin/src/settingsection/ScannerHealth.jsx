@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { getAPI } from "../caller/axiosUrls";
 import { useAuth } from "../contexts/AuthContext";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const ScannerHealth = () => {
   const { user } = useAuth();
@@ -37,31 +38,37 @@ const ScannerHealth = () => {
       </div>
 
       {!isPremium ? (
-        <div className="rounded-[24px] border border-line bg-panel p-8 max-w-xl">
+        <WavePanel className="rounded-[24px] max-w-xl" contentClassName="p-8" variant="glow">
           <p className="font-display text-xl font-semibold">Premium health view</p>
           <p className="mt-2 text-sm text-mute">
             Runtime keypoints unlock on premium workspaces. You can still run scans from Overview.
           </p>
-        </div>
+        </WavePanel>
       ) : error ? (
-        <div className="rounded-[24px] border border-line bg-panel p-6 text-sm text-mute">{error}</div>
+        <WavePanel className="rounded-[24px]" contentClassName="p-6 text-sm text-mute" variant="end">
+          {error}
+        </WavePanel>
       ) : (
-        <div className="grid md:grid-cols-3 gap-4">
-          <div className="rounded-[22px] border border-line bg-panel p-5">
+        <WavePanel
+          className="rounded-[24px]"
+          contentClassName="grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-line/70"
+          variant="end"
+        >
+          <div className="p-5">
             <p className="text-[11px] uppercase tracking-[0.14em] text-mute">CPU</p>
             <p className="mt-3 font-display text-3xl font-semibold">
               {keypoint?.cpu_percent ?? "—"}%
             </p>
             <p className="mt-2 text-sm text-mute">{keypoint?.cpu_alert?.message}</p>
           </div>
-          <div className="rounded-[22px] border border-line bg-panel p-5">
+          <div className="p-5">
             <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Memory</p>
             <p className="mt-3 font-display text-3xl font-semibold">
               {keypoint?.memory_used_mb ?? "—"} MB
             </p>
             <p className="mt-2 text-sm text-mute">{keypoint?.memory_alert?.message}</p>
           </div>
-          <div className="rounded-[22px] border border-line bg-panel p-5">
+          <div className="p-5">
             <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Disk free</p>
             <p className="mt-3 font-display text-3xl font-semibold">
               {donut?.disk_usage?.free ?? "—"} GB
@@ -71,7 +78,7 @@ const ScannerHealth = () => {
               {donut?.memory_usage?.used_by_astra ?? "—"} MB
             </p>
           </div>
-        </div>
+        </WavePanel>
       )}
     </div>
   );

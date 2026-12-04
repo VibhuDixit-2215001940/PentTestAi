@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import ContactUs from "./ContactUs";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const faqs = [
   {
@@ -36,11 +37,11 @@ const HelpDesk = () => {
       </div>
 
       <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-8 items-start">
-        <div className="space-y-3">
+        <WavePanel className="rounded-[24px]" contentClassName="divide-y divide-line/70" variant="end">
           {faqs.map((faq, idx) => {
             const isOpen = open === idx;
             return (
-              <div key={faq.question} className="rounded-[20px] border border-line bg-panel overflow-hidden">
+              <div key={faq.question}>
                 <button
                   type="button"
                   className="w-full text-left px-5 py-4 flex items-start justify-between gap-4"
@@ -57,12 +58,14 @@ const HelpDesk = () => {
               </div>
             );
           })}
-        </div>
+        </WavePanel>
 
-        <div className="rounded-[24px] border border-line bg-panel p-5">
-          <p className="font-display font-semibold text-lg mb-3">Contact</p>
-          <ContactUs />
-        </div>
+        <WavePanel className="rounded-[24px]" variant="glow">
+          <div className="p-5">
+            <p className="font-display font-semibold text-lg mb-3">Contact</p>
+            <ContactUs />
+          </div>
+        </WavePanel>
       </div>
     </div>
   );

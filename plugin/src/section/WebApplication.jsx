@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import { isValidUrl } from "../utils/validators";
 import { postAPI } from "../caller/axiosUrls";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const WebApplication = () => {
   const [formData, setFormData] = useState({
@@ -52,50 +53,52 @@ const WebApplication = () => {
         <p className="page-sub">Name the job, describe intent, and point at the URL to assess.</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-[24px] border border-line bg-panel p-6 space-y-4">
-        <label className="block">
-          <span className="text-sm font-medium mb-1.5 block">Scan name</span>
-          <input
-            className="field"
-            name="scanName"
-            value={formData.scanName}
-            disabled={loading}
-            onChange={handleChange}
-            placeholder="e.g. Staging login flow"
-          />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium mb-1.5 block">Description</span>
-          <textarea
-            className="field min-h-[100px]"
-            name="description"
-            value={formData.description}
-            disabled={loading}
-            onChange={handleChange}
-            placeholder="Optional notes for your team"
-            rows={3}
-          />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium mb-1.5 block">Target URL</span>
-          <input
-            className="field"
-            name="target"
-            value={formData.target}
-            disabled={loading}
-            onChange={handleChange}
-            placeholder="https://example.com"
-          />
-        </label>
-        <div className="flex flex-wrap gap-2 pt-2">
-          <button type="button" className="btn btn-ghost" onClick={() => navigate("/panel/newscan")}>
-            Go back
-          </button>
-          <button type="submit" className="btn btn-accent" disabled={loading}>
-            {loading ? "Creating…" : "Create scan"}
-          </button>
+      <WavePanel as="form" onSubmit={handleSubmit} className="rounded-[24px]" variant="glow">
+        <div className="p-6 space-y-4">
+          <label className="block">
+            <span className="text-sm font-medium mb-1.5 block">Scan name</span>
+            <input
+              className="field"
+              name="scanName"
+              value={formData.scanName}
+              disabled={loading}
+              onChange={handleChange}
+              placeholder="e.g. Staging login flow"
+            />
+          </label>
+          <label className="block">
+            <span className="text-sm font-medium mb-1.5 block">Description</span>
+            <textarea
+              className="field min-h-[100px]"
+              name="description"
+              value={formData.description}
+              disabled={loading}
+              onChange={handleChange}
+              placeholder="Optional notes for your team"
+              rows={3}
+            />
+          </label>
+          <label className="block">
+            <span className="text-sm font-medium mb-1.5 block">Target URL</span>
+            <input
+              className="field"
+              name="target"
+              value={formData.target}
+              disabled={loading}
+              onChange={handleChange}
+              placeholder="https://example.com"
+            />
+          </label>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <button type="button" className="btn btn-ghost" onClick={() => navigate("/panel/newscan")}>
+              Go back
+            </button>
+            <button type="submit" className="btn btn-accent" disabled={loading}>
+              {loading ? "Creating…" : "Create scan"}
+            </button>
+          </div>
         </div>
-      </form>
+      </WavePanel>
     </div>
   );
 };

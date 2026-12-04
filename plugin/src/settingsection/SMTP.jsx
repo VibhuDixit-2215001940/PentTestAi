@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { getAPI, postAPI } from "../caller/axiosUrls";
 import toast from "react-hot-toast";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const SMTP = () => {
   const [sender, setSender] = useState(false);
@@ -74,7 +75,13 @@ const SMTP = () => {
         <p className="page-sub">Outbound mail settings for notifications and contact flows.</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-[24px] border border-line bg-panel p-6 grid sm:grid-cols-2 gap-4">
+      <WavePanel
+        as="form"
+        onSubmit={handleSubmit}
+        className="rounded-[24px]"
+        contentClassName="p-6 grid sm:grid-cols-2 gap-4"
+        variant="glow"
+      >
         <label className="block sm:col-span-2">
           <span className="text-sm font-medium mb-1.5 block">Host</span>
           <input className="field" name="host" value={formData.host} onChange={handleChange} />
@@ -122,7 +129,7 @@ const SMTP = () => {
             {sender ? "Saving…" : "Save SMTP"}
           </button>
         </div>
-      </form>
+      </WavePanel>
     </div>
   );
 };

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { getAPI, postAPI } from "../caller/axiosUrls";
 import { formatDateAMPM } from "../utils/validators";
 import toast from "react-hot-toast";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const AllScans = () => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -87,8 +88,8 @@ const AllScans = () => {
         <p className="text-sm text-mute sm:ml-auto">{filtered.length} shown</p>
       </div>
 
-      <div className="rounded-[24px] border border-line bg-panel overflow-hidden">
-        <div className="hidden md:grid grid-cols-[1.4fr_1fr_1fr_auto] gap-4 px-5 py-3 text-[11px] uppercase tracking-[0.14em] text-mute border-b border-line bg-canvas/60">
+      <WavePanel className="rounded-[24px] overflow-hidden" variant="glow">
+        <div className="hidden md:grid grid-cols-[1.4fr_1fr_1fr_auto] gap-4 px-5 py-3 text-[11px] uppercase tracking-[0.14em] text-mute border-b border-line bg-white/50">
           <span>Name</span>
           <span>Type</span>
           <span>Created</span>
@@ -110,7 +111,7 @@ const AllScans = () => {
             {filtered.map((scan) => (
               <li
                 key={scan.id}
-                className="grid md:grid-cols-[1.4fr_1fr_1fr_auto] gap-2 md:gap-4 px-5 py-4 items-center hover:bg-canvas/50 transition"
+                className="grid md:grid-cols-[1.4fr_1fr_1fr_auto] gap-2 md:gap-4 px-5 py-4 items-center hover:bg-white/40 transition"
               >
                 <div>
                   <p className="font-semibold text-ink">{scan.scan_name}</p>
@@ -136,7 +137,7 @@ const AllScans = () => {
             ))}
           </ul>
         )}
-      </div>
+      </WavePanel>
 
       {showConfirm && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">

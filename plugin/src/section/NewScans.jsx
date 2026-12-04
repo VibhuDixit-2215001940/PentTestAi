@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import CircularCarousel from "../components/CircularCarousel.jsx";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const VARIANT = {
   network: { core: ["#A88CFF", "#5846B4"], glow: "rgba(124,92,255,0.35)" },
@@ -191,9 +192,10 @@ function NewScans() {
         <p className="text-mute text-sm">No templates available.</p>
       ) : (
         <div className="space-y-5">
-          <div
-            className="rounded-[28px] border border-line bg-panel overflow-hidden"
-            style={{ width: "100%", height: "420px", position: "relative" }}
+          <WavePanel
+            className="rounded-[28px] overflow-hidden"
+            variant="glow"
+            style={{ width: "100%", height: "420px" }}
           >
             <CircularCarousel
               items={carouselItems}
@@ -224,24 +226,26 @@ function NewScans() {
               onChange={(index) => setActiveTitle(carouselItems[index]?.title || "")}
               onItemClick={(item) => goToTemplate(item?.raw || item)}
             />
-          </div>
+          </WavePanel>
 
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-[24px] border border-line bg-panel px-5 py-4">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Selected</p>
-              <p className="font-display text-xl font-semibold mt-1">{activeTitle || "—"}</p>
+          <WavePanel className="rounded-[24px]" variant="end">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4">
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Selected</p>
+                <p className="font-display text-xl font-semibold mt-1">{activeTitle || "—"}</p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-accent"
+                onClick={() => {
+                  const hit = carouselItems.find((c) => c.title === activeTitle) || carouselItems[0];
+                  goToTemplate(hit?.raw || hit);
+                }}
+              >
+                Continue →
+              </button>
             </div>
-            <button
-              type="button"
-              className="btn btn-accent"
-              onClick={() => {
-                const hit = carouselItems.find((c) => c.title === activeTitle) || carouselItems[0];
-                goToTemplate(hit?.raw || hit);
-              }}
-            >
-              Continue →
-            </button>
-          </div>
+          </WavePanel>
         </div>
       )}
     </div>

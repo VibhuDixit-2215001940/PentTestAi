@@ -5,6 +5,7 @@ import html2pdf from "html2pdf.js";
 import { getAPI } from "../caller/axiosUrls";
 import { formatDateAMPM, formatElapsedTime } from "../utils/validators";
 import LogoMark from "../assets/PentestAI.svg";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const severityTone = (severity = "") => {
   const s = String(severity).toLowerCase();
@@ -153,7 +154,7 @@ const Results = () => {
       </div>
 
       <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-5">
-        <section className="rounded-[24px] border border-line bg-panel p-6">
+        <WavePanel as="section" className="rounded-[24px] p-6" variant="glow">
           <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Scan details</p>
           <dl className="mt-4 space-y-3">
             <div className="flex justify-between gap-4 border-b border-line pb-3">
@@ -191,7 +192,7 @@ const Results = () => {
               </dd>
             </div>
           </dl>
-        </section>
+        </WavePanel>
 
         <section className="rounded-[24px] border border-line bg-[#152018] text-white p-6">
           <p className="text-[11px] uppercase tracking-[0.14em] text-white/50">Severity mix</p>
@@ -211,7 +212,7 @@ const Results = () => {
           <h2 className="font-display text-lg font-semibold">Findings</h2>
           <p className="text-sm text-mute">{vulns.length} shown</p>
         </div>
-        <div className="rounded-[24px] border border-line bg-panel overflow-hidden">
+        <WavePanel className="rounded-[24px] overflow-hidden" variant="end">
           {vulns.length === 0 ? (
             <p className="p-8 text-center text-sm text-mute">No vulnerabilities matched.</p>
           ) : (
@@ -231,7 +232,7 @@ const Results = () => {
               ))}
             </ul>
           )}
-        </div>
+        </WavePanel>
       </section>
     </div>
   );

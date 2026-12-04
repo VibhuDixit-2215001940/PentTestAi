@@ -5,6 +5,7 @@ import { HiOutlineStop } from "react-icons/hi2";
 import { getAPI, postAPI } from "../caller/axiosUrls";
 import { formatDateAMPM } from "../utils/validators";
 import CrystalizedBall from "../components/CrystalizedBall";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const resultId = (row) => row?.id || row?._id || row?.reference_id || "";
 
@@ -276,7 +277,7 @@ const Scaninfo = () => {
       </div>
 
       <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-5 items-stretch">
-        <section className="rounded-[24px] border border-line bg-panel p-6">
+        <WavePanel as="section" className="rounded-[24px] p-6" variant="glow">
           <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Configuration</p>
           <dl className="mt-4 space-y-4">
             <div className="flex justify-between gap-4 border-b border-line pb-3">
@@ -298,7 +299,7 @@ const Scaninfo = () => {
               </dd>
             </div>
           </dl>
-        </section>
+        </WavePanel>
 
         <section className="rounded-[24px] border border-line bg-[#152018] text-white overflow-hidden min-h-[280px] relative">
           {isScanning ? (
@@ -369,7 +370,7 @@ const Scaninfo = () => {
           <h2 className="font-display text-lg font-semibold">Scan history</h2>
           <p className="text-sm text-mute">Previous runs for this configuration</p>
         </div>
-        <div className="rounded-[24px] border border-line bg-panel overflow-hidden">
+        <WavePanel className="rounded-[24px] overflow-hidden" variant="end">
           <div className="hidden md:grid grid-cols-[1.2fr_1fr_0.8fr_auto] gap-4 px-5 py-3 text-[11px] uppercase tracking-[0.14em] text-mute border-b border-line bg-canvas/60">
             <span>Scan id</span>
             <span>Started</span>
@@ -428,7 +429,7 @@ const Scaninfo = () => {
               })}
             </ul>
           )}
-        </div>
+        </WavePanel>
       </section>
     </div>
   );

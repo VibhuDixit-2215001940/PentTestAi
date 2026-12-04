@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { getAPI, postAPI } from "../caller/axiosUrls";
 import { isValidEmail } from "../utils/validators";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const tabs = ["Info", "Password"];
 
@@ -118,7 +119,8 @@ function Profile() {
         ))}
       </div>
 
-      <div className="mt-8 rounded-[24px] border border-line bg-panel p-6 space-y-4">
+      <WavePanel className="mt-8 rounded-[24px]" variant="glow">
+        <div className="p-6 space-y-4">
         {activeTab === "Info" ? (
           <>
             <label className="block">
@@ -186,7 +188,8 @@ function Profile() {
             </button>
           </>
         )}
-      </div>
+        </div>
+      </WavePanel>
     </div>
   );
 }

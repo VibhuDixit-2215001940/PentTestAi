@@ -3,14 +3,45 @@ import logging
 import os
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from config import config
 from models import Base, TypeScan
 
-engine = create_async_engine(config.DATABASE_URL, echo=False, pool_pre_ping=True)
+
+def _async_database_url(url: str) -> str:
+    if not url:
+        return url
+    if url.startswith("postgres://"):
+        return "postgresql+asyncpg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+asyncpg://" + url[len("postgresql://") :]
+    return url
+
+
+# Prefer DIRECT_URL (bypasses Supabase PgBouncer) when available.
+_raw_url = os.getenv("DIRECT_URL") or config.DATABASE_URL
+DATABASE_URL = _async_database_url(_raw_url)
+
+# PgBouncer (transaction/statement mode) cannot keep prepared statements across
+# checkouts. Zero caches + unique names keep the pooler URL usable when
+# DIRECT_URL is unset. Disable pool_pre_ping — asyncpg's ping path also uses
+# prepared statements and is a common source of InvalidSQLStatementNameError.
+engine = create_async_engine(
+    DATABASE_URL,
+    echo=False,
+    pool_pre_ping=False,
+    poolclass=NullPool,
+    connect_args={
+        "statement_cache_size": 0,
+        "prepared_statement_cache_size": 0,
+        "prepared_statement_name_func": lambda: f"__asyncpg_{uuid4().hex}__",
+    },
+)
 AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
@@ -20,7 +51,7 @@ async def get_db():
 
 
 async def init_db():
-    if not config.DATABASE_URL:
+    if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is not set")
 
     async with engine.begin() as conn:

@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import { isValidIp } from "../utils/validators";
 import { postAPI, getAPI } from "../caller/axiosUrls";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const NetworkScan = () => {
   const [formData, setFormData] = useState({ scanName: "", description: "", target: "" });
@@ -73,24 +74,26 @@ const NetworkScan = () => {
         </span>
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-[24px] border border-line bg-panel p-6 space-y-4">
-        <label className="block">
-          <span className="text-sm font-medium mb-1.5 block">Scan name</span>
-          <input className="field" name="scanName" disabled={loading} value={formData.scanName} onChange={handleChange} placeholder="e.g. Office LAN sweep" />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium mb-1.5 block">Description</span>
-          <textarea className="field min-h-[100px]" name="description" disabled={loading} value={formData.description} onChange={handleChange} placeholder="Optional notes" rows={3} />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium mb-1.5 block">Target IP / CIDR</span>
-          <input className="field" name="target" disabled={loading} value={formData.target} onChange={handleChange} placeholder="192.168.0.0/24" />
-        </label>
-        <div className="flex flex-wrap gap-2 pt-2">
-          <button type="button" className="btn btn-ghost" onClick={() => navigate("/panel/newscan")}>Go back</button>
-          <button type="submit" className="btn btn-accent" disabled={loading}>{loading ? "Creating…" : "Create scan"}</button>
+      <WavePanel as="form" onSubmit={handleSubmit} className="rounded-[24px]" variant="glow">
+        <div className="p-6 space-y-4">
+          <label className="block">
+            <span className="text-sm font-medium mb-1.5 block">Scan name</span>
+            <input className="field" name="scanName" disabled={loading} value={formData.scanName} onChange={handleChange} placeholder="e.g. Office LAN sweep" />
+          </label>
+          <label className="block">
+            <span className="text-sm font-medium mb-1.5 block">Description</span>
+            <textarea className="field min-h-[100px]" name="description" disabled={loading} value={formData.description} onChange={handleChange} placeholder="Optional notes" rows={3} />
+          </label>
+          <label className="block">
+            <span className="text-sm font-medium mb-1.5 block">Target IP / CIDR</span>
+            <input className="field" name="target" disabled={loading} value={formData.target} onChange={handleChange} placeholder="192.168.0.0/24" />
+          </label>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <button type="button" className="btn btn-ghost" onClick={() => navigate("/panel/newscan")}>Go back</button>
+            <button type="submit" className="btn btn-accent" disabled={loading}>{loading ? "Creating…" : "Create scan"}</button>
+          </div>
         </div>
-      </form>
+      </WavePanel>
     </div>
   );
 };

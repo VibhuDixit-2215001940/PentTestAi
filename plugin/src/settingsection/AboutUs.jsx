@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { getAPI } from "../caller/axiosUrls";
+import { WavePanel } from "../components/SoftCardWaves";
 
 const tabs = ["Overview", "Scan Utilization"];
 
@@ -56,18 +57,22 @@ const AboutUs = () => {
       </div>
 
       {activeTab === "Overview" ? (
-        <div className="grid md:grid-cols-3 gap-4">
+        <WavePanel
+          className="rounded-[24px]"
+          contentClassName="grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-line/70"
+          variant="glow"
+        >
           {[
             ["Discover", "Map hosts and surfaces before you dig deeper."],
             ["Validate", "Run network, web, and endpoint checks from one place."],
             ["Report", "Share structured findings without exporting chaos."],
           ].map(([title, body]) => (
-            <div key={title} className="rounded-[22px] border border-line bg-panel p-5">
+            <div key={title} className="p-5">
               <p className="font-display font-semibold text-lg">{title}</p>
               <p className="mt-2 text-sm text-mute leading-relaxed">{body}</p>
             </div>
           ))}
-        </div>
+        </WavePanel>
       ) : (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
@@ -79,7 +84,7 @@ const AboutUs = () => {
             />
             <p className="text-sm text-mute sm:ml-auto">{total} total scans</p>
           </div>
-          <div className="rounded-[24px] border border-line bg-panel overflow-hidden">
+          <WavePanel className="rounded-[24px] overflow-hidden" variant="end">
             {loading ? (
               <p className="p-6 text-sm text-mute">Loading…</p>
             ) : filtered.length === 0 ? (
@@ -96,7 +101,7 @@ const AboutUs = () => {
                 ))}
               </ul>
             )}
-          </div>
+          </WavePanel>
         </div>
       )}
     </div>
