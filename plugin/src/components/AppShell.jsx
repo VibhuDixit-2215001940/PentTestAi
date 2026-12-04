@@ -5,6 +5,7 @@ import { getAPI, postAPI } from "../caller/axiosUrls";
 import Logo from "../assets/PentestAI.svg";
 import { HiOutlineBell, HiOutlineMenuAlt3, HiX } from "react-icons/hi";
 import Lightfall from "./Lightfall";
+import NotificationDrawer from "./NotificationDrawer";
 
 const primaryLinks = [
   { to: "/panel/dashboard", label: "Overview" },
@@ -48,7 +49,7 @@ export default function AppShell({ children, mode = "app" }) {
     return () => {
       alive = false;
     };
-  }, [location.pathname]);
+  }, [location.pathname, inboxOpen]);
 
   const unread = notes.filter((n) => !n.acknowledged).length;
 
@@ -61,6 +62,22 @@ export default function AppShell({ children, mode = "app" }) {
     } catch {
       /* ignore */
     }
+  };
+
+  const acknowledgeAll = async () => {
+    const unreadIds = notes.filter((n) => !n.acknowledged).map((n) => n.id);
+    if (unreadIds.length === 0) return;
+    try {
+      await Promise.all(unreadIds.map((id) => postAPI(`/notifications/acknowledge/${id}`)));
+      setNotes((prev) => prev.map((n) => ({ ...n, acknowledged: true })));
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const openFullInbox = () => {
+    setInboxOpen(false);
+    navigate("/setting/Notification");
   };
 
   return (
@@ -223,62 +240,15 @@ export default function AppShell({ children, mode = "app" }) {
         {children}
       </main>
 
-      {inboxOpen && (
-        <div className="fixed inset-0 z-50">
-          <button
-            type="button"
-            className="absolute inset-0 bg-ink/30"
-            onClick={() => setInboxOpen(false)}
-            aria-label="Close notifications"
-          />
-          <aside className="absolute right-0 top-0 h-full w-full max-w-md bg-white border-l border-line shadow-2xl flex flex-col animate-[slideIn_.25s_ease]">
-            <div className="px-5 py-4 border-b border-line flex items-center justify-between">
-              <div>
-                <p className="font-display text-lg font-semibold">Inbox</p>
-                <p className="text-xs text-mute">{unread} unread</p>
-              </div>
-              <button
-                type="button"
-                className="text-sm text-accent"
-                onClick={() => {
-                  setInboxOpen(false);
-                  navigate("/setting/Notification");
-                }}
-              >
-                Open full inbox
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              {notes.length === 0 ? (
-                <p className="p-6 text-sm text-mute">No notifications yet.</p>
-              ) : (
-                notes.map((n) => (
-                  <div
-                    key={n.id}
-                    className={`px-5 py-4 border-b border-line ${
-                      n.acknowledged ? "bg-white" : "bg-accent/5"
-                    }`}
-                  >
-                    <p className="text-sm text-ink leading-relaxed">{n.message}</p>
-                    <div className="mt-2 flex items-center justify-between gap-3">
-                      <span className="text-[11px] text-mute">{n.date}</span>
-                      {!n.acknowledged && (
-                        <button
-                          type="button"
-                          className="text-[11px] font-semibold uppercase tracking-wide text-accent"
-                          onClick={() => acknowledge(n.id)}
-                        >
-                          Mark read
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </aside>
-        </div>
-      )}
+      <NotificationDrawer
+        open={inboxOpen}
+        notes={notes}
+        unread={unread}
+        onClose={() => setInboxOpen(false)}
+        onAcknowledge={acknowledge}
+        onAcknowledgeAll={acknowledgeAll}
+        onOpenFullInbox={openFullInbox}
+      />
     </div>
   );
 }

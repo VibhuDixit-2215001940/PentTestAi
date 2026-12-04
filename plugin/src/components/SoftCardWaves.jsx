@@ -33,13 +33,15 @@ const waveProps = {
 
 /**
  * Soft L/R feather + radial mask over GradientWaves (same look as Overview).
- * variant: "glow" | "end"
+ * variant: "glow" | "end" | "panel" (taller drawers / side sheets)
  */
 export default function SoftCardWaves({ variant = "glow" }) {
   const radialMask =
     variant === "end"
       ? "radial-gradient(ellipse 78% 95% at 50% 8%, #000 0%, #000 28%, rgba(0,0,0,0.72) 48%, rgba(0,0,0,0.32) 68%, transparent 86%)"
-      : "radial-gradient(ellipse 74% 88% at 50% 38%, #000 0%, #000 30%, rgba(0,0,0,0.7) 50%, rgba(0,0,0,0.28) 68%, transparent 84%)";
+      : variant === "panel"
+        ? "radial-gradient(ellipse 115% 70% at 72% 18%, #000 0%, #000 24%, rgba(0,0,0,0.72) 48%, rgba(0,0,0,0.3) 68%, transparent 86%)"
+        : "radial-gradient(ellipse 74% 88% at 50% 38%, #000 0%, #000 30%, rgba(0,0,0,0.7) 50%, rgba(0,0,0,0.28) 68%, transparent 84%)";
 
   const sideFeather =
     "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.35) 10%, #000 22%, #000 78%, rgba(0,0,0,0.35) 90%, transparent 100%)";
