@@ -1,94 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  HiCheckCircle,
-  HiExclamationTriangle,
-  HiInformationCircle,
-  HiXCircle,
-  HiXMark,
-} from "react-icons/hi2";
+import { HiXMark } from "react-icons/hi2";
 import SoftCardWaves from "./SoftCardWaves";
+import {
+  notificationTypeStyles as typeStyles,
+  parseNotificationCopy,
+} from "../utils/notificationMeta";
 
-const typeStyles = {
-  success: {
-    title: "Successful scan",
-    Icon: HiCheckCircle,
-    iconWrap: "bg-emerald-500/12 text-emerald-600 ring-emerald-500/20",
-    accent: "bg-emerald-500",
-  },
-  complete: {
-    title: "Scan completed",
-    Icon: HiCheckCircle,
-    iconWrap: "bg-emerald-500/12 text-emerald-700 ring-emerald-500/15",
-    accent: "bg-emerald-500",
-  },
-  warning: {
-    title: "Scan warning",
-    Icon: HiExclamationTriangle,
-    iconWrap: "bg-amber-500/12 text-amber-600 ring-amber-500/20",
-    accent: "bg-amber-500",
-  },
-  error: {
-    title: "Scan failure",
-    Icon: HiXCircle,
-    iconWrap: "bg-red-500/12 text-red-600 ring-red-500/20",
-    accent: "bg-red-500",
-  },
-  info: {
-    title: "System update",
-    Icon: HiInformationCircle,
-    iconWrap: "bg-slate-500/10 text-slate-600 ring-slate-400/25",
-    accent: "bg-violet-500",
-  },
-};
-
-export function classifyNotification(message = "") {
-  const raw = String(message);
-  const m = raw.toLowerCase();
-
-  if (
-    raw.includes("❌") ||
-    /\bfail(?:ed|ure)?\b/.test(m) ||
-    m.includes("went wrong") ||
-    m.includes("didn't finish") ||
-    m.includes("did not finish") ||
-    m.includes("ran into a problem")
-  ) {
-    return "error";
-  }
-  if (raw.includes("⚠") || /\bwarn(?:ing)?\b/.test(m)) {
-    return "warning";
-  }
-  if (
-    m.includes("without issues") ||
-    m.includes("completed successfully") ||
-    m.includes("all systems are go") ||
-    m.includes("success!")
-  ) {
-    return "success";
-  }
-  if (
-    raw.includes("✅") ||
-    m.includes("completed") ||
-    m.includes("finished") ||
-    m.includes("wrapped up") ||
-    m.includes("now available")
-  ) {
-    return "complete";
-  }
-  return "info";
-}
-
-export function parseNotificationCopy(message = "") {
-  const type = classifyNotification(message);
-  const description = String(message)
-    .replace(/^[✅❌⚠⚠️ℹ️]\s*/u, "")
-    .trim();
-  return {
-    type,
-    title: typeStyles[type].title,
-    description: description || "Notification",
-  };
-}
+export { classifyNotification, parseNotificationCopy } from "../utils/notificationMeta";
 
 export default function NotificationDrawer({
   open,
@@ -232,7 +150,7 @@ export default function NotificationDrawer({
                   )}
                   <div className="flex gap-3">
                     <div
-                      className={`mt-0.5 h-10 w-10 shrink-0 rounded-xl ring-1 flex items-center justify-center ${style.iconWrap}`}
+                      className={`mt-0.5 h-10 w-10 shrink-0 rounded-xl flex items-center justify-center ${style.iconWrap}`}
                     >
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </div>
