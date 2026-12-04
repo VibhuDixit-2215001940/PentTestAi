@@ -43,11 +43,11 @@ COPY astra_scripts/report.html /app/templates/
 COPY astra_scripts/network_report.html /app/templates/
 COPY astra_scripts/device_report.html /app/templates/
 
-# Railway injects PORT; default locally to 5032
-EXPOSE 5032
-
+# Do NOT hardcode PORT — Railway injects it and proxies to that port.
+# Hardcoding 5032 causes public URL 502 Bad Gateway.
 ENV CLOUD_ENV=true
 ENV HOST=0.0.0.0
-ENV PORT=5032
 
-CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-5032}"]
+EXPOSE 8080
+
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8080}"]
