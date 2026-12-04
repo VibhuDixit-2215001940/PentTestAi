@@ -33,3 +33,4 @@ site/
 # Local tooling junk
 backend/Scripts/
 SecurityAstraPlugin/
+.vercel

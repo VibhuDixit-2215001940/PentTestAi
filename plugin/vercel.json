@@ -5,6 +5,10 @@
   "framework": "vite",
   "rewrites": [
     { "source": "/landing", "destination": "/landing.html" },
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/register", "destination": "/index.html" },
+    { "source": "/panel/(.*)", "destination": "/index.html" },
+    { "source": "/setting/(.*)", "destination": "/index.html" },
     { "source": "/((?!landing\\.html|assets/).*)", "destination": "/index.html" }
   ]
 }

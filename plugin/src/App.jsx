@@ -66,8 +66,8 @@ function App() {
       <Router>
         <Routes>
           <Route path="/" element={<HomeGate backendLive={isBackendLive} />} />
-          <Route path="/login" element={!isBackendLive ? <ServiceDown /> : <Login />} />
-          <Route path="/register" element={!isBackendLive ? <ServiceDown /> : <Register />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
           <Route path="/panel/*" element={
             !isBackendLive ? <ServiceDown /> : (
               <ProtectedRoute>

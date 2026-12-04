@@ -4,7 +4,7 @@ import { jwtDecode } from 'jwt-decode';
 
 // Create Axios instance
 const instance = axios.create({
-    baseURL: import.meta.env.VITE_BACKEND,
+    baseURL: import.meta.env.VITE_BACKEND || 'http://localhost:5032',
     headers: { 'Content-Type': 'application/json' },
     withCredentials: true,
 });
