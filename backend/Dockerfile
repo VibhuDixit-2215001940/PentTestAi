@@ -43,13 +43,11 @@ COPY astra_scripts/report.html /app/templates/
 COPY astra_scripts/network_report.html /app/templates/
 COPY astra_scripts/device_report.html /app/templates/
 
-# Expose the API port
+# Railway injects PORT; default locally to 5032
 EXPOSE 5032
 
-# Set Environment Variables
 ENV CLOUD_ENV=true
 ENV HOST=0.0.0.0
 ENV PORT=5032
 
-# Run the application
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5032"]
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-5032}"]
