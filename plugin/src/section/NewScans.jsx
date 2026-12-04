@@ -1,223 +1,249 @@
-import React, { useEffect, useState } from "react";
-import SpotlightCard from "../components/SpotlightCard.jsx";
-import { getAPI } from '../caller/axiosUrls.js';
-import Loader from '../components/Loader.jsx';
+import React, { useEffect, useMemo, useState } from "react";
+import { getAPI } from "../caller/axiosUrls.js";
 import { useNavigate } from "react-router-dom";
-import introJs from 'intro.js';
-import 'intro.js/introjs.css';
+import toast from "react-hot-toast";
 import { useAuth } from "../contexts/AuthContext.jsx";
+import CircularCarousel from "../components/CircularCarousel.jsx";
 
+const VARIANT = {
+  network: { core: ["#A88CFF", "#5846B4"], glow: "rgba(124,92,255,0.35)" },
+  web: { core: ["#B9A6FF", "#5A46B4"], glow: "rgba(124,92,255,0.32)" },
+  endpoint: { core: ["#B9A6FF", "#5A46B4"], glow: "rgba(88,70,180,0.35)" },
+  host: { core: ["#48C8A0", "#0B6E4F"], glow: "rgba(11,110,79,0.3)" },
+  compliance: { core: ["#E08A5A", "#783C1E"], glow: "rgba(196,92,38,0.28)" },
+};
+
+const variantFor = (title = "") => {
+  const key = title.toLowerCase();
+  if (key.includes("network")) return "network";
+  if (key.includes("web")) return "web";
+  if (key.includes("endpoint") || key.includes("device")) return "endpoint";
+  if (key.includes("host") || key.includes("ping") || key.includes("discover")) return "host";
+  return "compliance";
+};
+
+const escapeXml = (s) =>
+  String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+/** Split title into up to 2 lines for the card face */
+const titleLines = (title = "") => {
+  const words = title.trim().split(/\s+/);
+  if (words.length <= 1) return [title];
+  if (words.length === 2) return words;
+  const mid = Math.ceil(words.length / 2);
+  return [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
+};
+
+const cardSrc = (title, category = "", { comingSoon = false, premium = false } = {}) => {
+  const v = VARIANT[variantFor(title)];
+  const lines = titleLines(title);
+  const lineSvgs = lines
+    .map((line, i) => {
+      const y = lines.length === 1 ? 292 : 268 + i * 36;
+      return `<text x="200" y="${y}" text-anchor="middle" fill="#152018" font-family="Sora, Instrument Sans, Arial, sans-serif" font-size="${
+        lines.length === 1 ? 28 : 24
+      }" font-weight="650" letter-spacing="-0.5">${escapeXml(line)}</text>`;
+    })
+    .join("");
+  const sub = category
+    ? `<text x="200" y="340" text-anchor="middle" fill="#66706a" font-family="Instrument Sans, Arial, sans-serif" font-size="14" font-weight="500">${escapeXml(
+        category
+      )}</text>`
+    : "";
+
+  let badge = "";
+  if (comingSoon) {
+    badge = `
+  <rect x="248" y="18" width="134" height="36" rx="18" fill="#152018"/>
+  <text x="315" y="42" text-anchor="middle" fill="#FFFCFF" font-family="Instrument Sans, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0.8">COMING SOON</text>`;
+  } else if (premium) {
+    badge = `
+  <rect x="278" y="18" width="104" height="36" rx="18" fill="#0B6E4F"/>
+  <text x="330" y="42" text-anchor="middle" fill="#FFFCFF" font-family="Instrument Sans, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0.8">PREMIUM</text>`;
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <linearGradient id="bg" x1="40" y1="20" x2="360" y2="380" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F4F7FB"/><stop offset="1" stop-color="#C9D3E0"/>
+    </linearGradient>
+    <linearGradient id="core" x1="140" y1="90" x2="260" y2="230" gradientUnits="userSpaceOnUse">
+      <stop stop-color="${v.core[0]}"/><stop offset="1" stop-color="${v.core[1]}"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+  <rect width="400" height="400" rx="36" fill="url(#bg)"/>
+  <circle cx="200" cy="150" r="70" fill="${v.glow}" filter="url(#soft)"/>
+  <rect x="78" y="72" width="140" height="42" rx="12" fill="#F7F9FC" stroke="#fff" stroke-width="2" transform="rotate(-16 78 72)" opacity=".95"/>
+  <rect x="210" y="168" width="120" height="38" rx="12" fill="#D5DEE9" stroke="#fff" stroke-width="2" transform="rotate(12 210 168)" opacity=".9"/>
+  <rect x="148" y="100" width="104" height="104" rx="26" fill="url(#core)" transform="rotate(10 200 152)"/>
+  <rect x="148" y="100" width="104" height="104" rx="26" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2" transform="rotate(10 200 152)"/>
+  <rect x="40" y="236" width="320" height="128" rx="24" fill="rgba(255,252,247,0.82)"/>
+  ${lineSvgs}
+  ${sub}
+  ${badge}
+</svg>`;
+
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+};
 
 function NewScans() {
-  const [activeTab, setActiveTab] = useState("");
-  const [animation, setAnimation] = useState("animate__bounceInUp");
-  const [scanData, setScanData] = useState([]);
+  const [scanData, setScanData] = useState({});
   const [tabs, setTabs] = useState([]);
-  const [sender, setSender] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [activeTitle, setActiveTitle] = useState("");
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const handleTabChange = (tab) => {
-    if (tab !== activeTab) {
-      setAnimation("animate__bounceOutDown");
-      setTimeout(() => {
-        setActiveTab(tab);
-        setAnimation("animate__bounceInUp");
-      }, 500);
-    }
-  };
-
   useEffect(() => {
-    const hasSeenIntro_newscan = localStorage.getItem("hasSeenIntro_newscan");
-
-    if (!hasSeenIntro_newscan) {
-      let introStarted = false;
-
-      const timer = setTimeout(() => {
-        if (document.visibilityState === "visible") {
-          introStarted = true;
-
-          const steps = [...document.querySelectorAll("[data-step]")];
-          const step1 = document.querySelector("[data-step='1']");
-
-          const intro = introJs();
-
-          if (step1 && steps.length === 1) {
-            // Only first step
-            intro.setOptions({
-              steps: [
-                {
-                  element: step1,
-                  intro: "Click here to create a new scan.",
-                },
-              ],
-              showProgress: true,
-              showBullets: false,
-              disableInteraction: true,
-              scrollToElement: true,
-              scrollPadding: 50,
-            });
-          } else if (steps.length > 1) {
-            // Multiple steps tour
-            intro.setOptions({
-              steps: steps.map((el) => ({
-                element: el,
-                intro: "Select one of these two options to scan a particular type.",
-                position: "right",
-              })),
-              showProgress: true,
-              showBullets: false,
-              disableInteraction: true,
-              scrollToElement: true,
-              scrollPadding: 50,
-            });
-          }
-
-          if (steps.length > 0) {
-            intro.start();
-            localStorage.setItem("hasSeenIntro_newscan", "true");
-          } else {
-            console.error("No highlighted elements found!");
-          }
-        }
-      }, 1000);
-
-      const handleTabChange = () => {
-        if (!introStarted) {
-          clearTimeout(timer);
-        }
-      };
-
-      document.addEventListener("visibilitychange", handleTabChange);
-
-      return () => {
-        clearTimeout(timer);
-        document.removeEventListener("visibilitychange", handleTabChange);
-      };
-    }
+    (async () => {
+      setLoading(true);
+      try {
+        const response = await getAPI("/typescan/");
+        setScanData(response.typescans || {});
+        setTabs(response.types || []);
+      } catch (error) {
+        toast.error(error.message);
+      } finally {
+        setLoading(false);
+      }
+    })();
   }, []);
 
-
-  const getData = async () => {
-    setSender(true);
-
-    try {
-      const response = await getAPI('/typescan/');
-      console.log("response is ", response)
-      setScanData(response.typescans);
-      setTabs(response.types);
-      setActiveTab(response.types[0]);
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setSender(false);
+  const allItems = useMemo(() => {
+    const order = tabs.length ? tabs : Object.keys(scanData);
+    const flat = [];
+    const seen = new Set();
+    for (const tab of order) {
+      for (const item of scanData[tab] || []) {
+        if (seen.has(item.title)) continue;
+        seen.add(item.title);
+        flat.push({ ...item, category: tab });
+      }
     }
-  }
+    return flat;
+  }, [scanData, tabs]);
+
+  const carouselItems = useMemo(
+    () =>
+      allItems.map((item) => {
+        const isPremiumLocked = !!(item.premium_feat && user?.premium_key === "trial");
+        return {
+          src: cardSrc(item.title, item.category, {
+            comingSoon: !!item.coming_soon,
+            premium: isPremiumLocked && !item.coming_soon,
+          }),
+          alt: item.title,
+          title: item.title,
+          subtitle: item.coming_soon
+            ? "Coming soon"
+            : isPremiumLocked
+              ? "Premium"
+              : item.category || "",
+          coming_soon: item.coming_soon,
+          premium_feat: item.premium_feat,
+          raw: item,
+        };
+      }),
+    [allItems, user?.premium_key]
+  );
 
   useEffect(() => {
-    getData();
-  }, [])
+    setActiveTitle(carouselItems[0]?.title || "");
+  }, [carouselItems]);
 
-  const handleButton = (item) => {
+  const goToTemplate = (item) => {
+    if (!item) return;
     if (item.coming_soon) {
+      toast("This template is coming soon", { icon: "⏳" });
       return;
     }
-
-    const title = item.title;
-    if (user?.premium_key === "trial" && title === "Network Scan") {
-      // Stop navigation for trial users
-      console.log("Trial users cannot navigate to this scan.");
+    if (item.premium_feat && user?.premium_key === "trial") {
+      toast("Premium template — upgrade to unlock", { icon: "🔒" });
       return;
-    } else {
-      const formattedTitle = title.toLowerCase().replace(/\s+/g, ""); // Removes spaces
-      navigate(`/panel/newscan/${formattedTitle}`);
     }
+    if (user?.premium_key === "trial" && item.title === "Network Scan") {
+      toast("Network Scan requires a premium plan", { icon: "🔒" });
+      return;
+    }
+    navigate(`/panel/newscan/${item.title.toLowerCase().replace(/\s+/g, "")}`);
   };
 
-
   return (
-    <div className="p-6 text-white h-full">
-      {/* Tabs */}
-      {sender ? <Loader /> : <>
-        {tabs ?
-          <>
-            <h2 className="text-center w-[40%] mx-auto rounded-lg bg-neutral-900 py-2 px-6 text-3xl font-semibold">Scan Template</h2>
-            <div className="flex space-x-4 border-b mb-2 z-10 my-10">
-              {tabs.map((tab) => (
-                <button
-                  key={tab}
-                  className={`px-4 py-2 bg-neutral-900 rounded-t-lg  text-white font-semibold transition-all duration-300 ${activeTab === tab ? " font-bold scale-110" : "text-gray-500"
-                    }`}
-                  onClick={() => handleTabChange(tab)}
-                >
-                  {tab}
-                </button>
-              ))}
+    <div className="rise space-y-8">
+      <div className="max-w-2xl">
+        <p className="page-kicker">Launch</p>
+        <h1 className="page-title">Pick a scan template</h1>
+        <p className="page-sub">
+          All templates in one carousel — spin, focus a card, then continue.
+        </p>
+      </div>
+
+      {loading ? (
+        <p className="text-sm text-mute">Loading templates…</p>
+      ) : carouselItems.length === 0 ? (
+        <p className="text-mute text-sm">No templates available.</p>
+      ) : (
+        <div className="space-y-5">
+          <div
+            className="rounded-[28px] border border-line bg-panel overflow-hidden"
+            style={{ width: "100%", height: "420px", position: "relative" }}
+          >
+            <CircularCarousel
+              items={carouselItems}
+              preset="cylinder"
+              intro="none"
+              cardWidth={200}
+              aspectRatio={1}
+              speed={14}
+              captions={false}
+              gap={22}
+              tilt={-5}
+              curve={1}
+              perspective={2500}
+              autoplay="drift"
+              interval={3}
+              direction="left"
+              momentum={0.6}
+              snap
+              pauseOnHover
+              focusOnClick
+              draggable
+              parallax={0.3}
+              stretch={0.5}
+              fadeColor="#fffcf7"
+              depthFade={0.45}
+              innerShade={0.35}
+              cornerRadius={18}
+              onChange={(index) => setActiveTitle(carouselItems[index]?.title || "")}
+              onItemClick={(item) => goToTemplate(item?.raw || item)}
+            />
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-[24px] border border-line bg-panel px-5 py-4">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Selected</p>
+              <p className="font-display text-xl font-semibold mt-1">{activeTitle || "—"}</p>
             </div>
-
-            {/* Content Wrapper - Allows Inner Scrolling */}
-            <div className="flex-grow overflow-hidden">
-              {["Discovery", "Vulnerabilities", "Compliance"].map((tab) =>
-                activeTab === tab && (
-                  <div key={tab} className={`animate__animated ${animation} overflow-y-auto p-2 pb-8 flex justify-start items-center gap-4`}>
-
-                    {/* Wrapper div for first two cards */}
-                    {scanData[tab] && scanData[tab].length > 1 ? (
-                      <div data-step="1" data-intro="These are important scan options. Click to continue." className="flex gap-4">
-                        {scanData[tab].slice(0, 3).map((item, index) => (
-                          <SpotlightCard
-                            key={"card-" + index}
-                            className="border-2 relative border-[#AFAFB7] text-[#EFEFEF] w-[300px]"
-                            spotlightColor="rgba(255, 255, 255, 0.25)"
-                          >
-                            <div onClick={() => handleButton(item)} className="relative p-2 flex flex-col cursor-pointer items-center text-center">
-                              {/* {item.coming_soon && (
-                                <span className="absolute bg-[#AF58A7] major-mono font-semibold rotate-[45deg] px-14 py-2 right-[-90px] shadow-lg">
-                                  Coming Soon
-                                </span>
-                              )} */}
-                              {/* {(item.coming_soon || item.premium_feat) && (
-                                <span className="absolute bg-[#AF58A7] major-mono font-semibold rotate-[45deg] px-14 py-2 right-[-90px] shadow-lg">
-                                  {item.coming_soon && !item.premium_feat ? "Coming Soon" : "Premium"}
-                                </span>
-                              )} */}
-                              {/* Coming Soon only */}
-                              {item.coming_soon && !item.premium_feat && (
-                                <span className="absolute bg-[#AF58A7] major-mono font-semibold rotate-[45deg] px-14 py-2 right-[-90px] shadow-lg">
-                                  Coming Soon
-                                </span>
-                              )}
-
-                              {/* Premium only */}
-
-                              {!item.coming_soon && item.premium_feat && user?.premium_key === "trial" && (
-                                <span className="absolute bg-[#AF58A7] major-mono font-semibold rotate-[45deg] px-14 py-2 right-[-90px] shadow-lg">
-                                  Premium
-                                </span>
-                              )}
-
-
-                              {/* No strip if both are false — nothing to render */}
-
-                              <div className="flex items-center justify-center">
-                                <img src={item.icon} className="h-[200px] w-full object-cover" />
-                              </div>
-                              <h3 className="text-xl font-semibold">{item.title}</h3>
-                              <p className="text-gray-400 mt-2">{item.description}</p>
-                            </div>
-                          </SpotlightCard>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="h-1/2 mt-10 mx-auto">No Scans Found!</p>
-                    )}
-                  </div>
-                )
-              )}
-            </div>
-
-          </> : null}
-      </>}
+            <button
+              type="button"
+              className="btn btn-accent"
+              onClick={() => {
+                const hit = carouselItems.find((c) => c.title === activeTitle) || carouselItems[0];
+                goToTemplate(hit?.raw || hit);
+              }}
+            >
+              Continue →
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

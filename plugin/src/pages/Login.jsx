@@ -1,85 +1,204 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import Logo from '../assets/PentestAI.svg';
+import Logo from "../assets/PentestAI.svg";
+import GridScan from "../components/GridScan";
+import "./Login.css";
+
+const DOOR_MS = 2350;
+const DOOR_MS_REDUCED = 400;
 
 const Login = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [RevealUI, setRevealUI] = useState(null);
+  const animatingRef = useRef(false);
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const validateEmail = (value) =>
-    /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value);
+  useEffect(() => {
+    return () => {
+      animatingRef.current = false;
+    };
+  }, []);
+
+  const prefersReducedMotion = () =>
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validateEmail(email)) {
-      toast.error("Enter a valid email address");
-      return;
-    }
-    if (!password) {
-      toast.error("Password is required");
+    if (animatingRef.current || opening || loading) return;
+
+    if (!email || !password) {
+      toast.error("Email and password are required");
       return;
     }
 
     setLoading(true);
     try {
       const response = await login(email, password);
-      toast.success(response.message || "Logged in");
-      navigate('/panel');
-    } catch (error) {
-      toast.error(error.message || "Unable to log in");
-    } finally {
+      toast.success(response.message || "Welcome back");
+
+      // Auth succeeded — load dashboard behind doors, then open (synced zoom + doors)
+      animatingRef.current = true;
       setLoading(false);
+
+      const [{ default: AppShell }, { default: Dashboard }] = await Promise.all([
+        import("../components/AppShell"),
+        import("../section/Dashboard"),
+      ]);
+      setRevealUI({ AppShell, Dashboard });
+      // Next frame so the behind layer mounts at scale(1.18) before is-opening runs
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setOpening(true));
+      });
+
+      const delay = prefersReducedMotion() ? DOOR_MS_REDUCED : DOOR_MS;
+      window.setTimeout(() => {
+        navigate("/panel/dashboard", { replace: true });
+      }, delay);
+    } catch (error) {
+      toast.error(error.message || "Unable to sign in");
+      setLoading(false);
+      animatingRef.current = false;
+      setOpening(false);
+      setRevealUI(null);
     }
   };
 
+  const Shell = RevealUI?.AppShell;
+  const Dash = RevealUI?.Dashboard;
+
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="w-full max-w-md card-surface p-8">
-        <div className="flex flex-col items-center text-center mb-8">
-          <img src={Logo} alt="PentestAI" className="h-14 w-14 object-contain mb-4" />
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-surface-ink">PentestAI</h1>
-          <p className="mt-2 text-sm text-surface-muted">Sign in to your security workspace</p>
-        </div>
+    <div className={`login-stage${opening ? " is-opening" : ""}`}>
+      {/* Real dashboard behind doors — zooms out as doors open */}
+      <div className="login-stage__behind" aria-hidden={!RevealUI}>
+        {Shell && Dash ? (
+          <div className="login-stage__reveal-scale">
+            <Shell mode="app">
+              <Dash />
+            </Shell>
+          </div>
+        ) : null}
+      </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-surface-ink mb-1.5">Email</label>
-            <input
-              className="form-input"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@company.com"
-              autoComplete="email"
+      <div className="login-doors">
+        {/* Left door — branding */}
+        <section className="login-door login-door--left relative hidden lg:flex flex-col justify-between p-10 text-white overflow-hidden bg-[#152018]">
+          <div className="absolute inset-0 z-0" aria-hidden="true">
+            <GridScan
+              linesColor="#4d4757"
+              scanColor="#7dd3fc"
+              cells={8}
+              depth={3}
+              scanDuration={2.4}
+              scanDelay={1.6}
+              clickEffect="ping"
+              lineThickness={1}
+              lineStyle="solid"
+              depthFade={0.6}
+              shading={0.7}
+              reflection={0.35}
+              points
+              scanDirection="forward"
+              scanWidth={1}
+              trail={0.5}
+              glow={0.6}
+              parallax={1}
+              autoScan
+              interactive
+              enableWebcam={false}
+              showPreview={false}
+              intro
+              lightMode={false}
+              className="h-full w-full"
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-surface-ink mb-1.5">Password</label>
-            <input
-              className="form-input"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              autoComplete="current-password"
-            />
+          <div className="relative z-10 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <img src={Logo} alt="PentestAI" className="h-10 w-10 rounded-2xl object-contain" />
+              <span className="font-display text-xl font-semibold">PentestAI</span>
+            </div>
+            <a
+              href="/landing.html"
+              className="shrink-0 rounded-full border border-white/25 bg-white/5 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white/85 backdrop-blur-sm transition hover:border-white/45 hover:bg-white/10 hover:text-white"
+            >
+              ← Back to home
+            </a>
           </div>
-          <button className="btn-primary" type="submit" disabled={loading}>
-            {loading ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
+          <div className="relative z-10 max-w-md rise">
+            <p className="page-kicker text-white/60">Security workspace</p>
+            <h1 className="mt-3 font-display text-4xl leading-tight font-semibold">
+              Find weak spots before someone else does.
+            </h1>
+            <p className="mt-4 text-white/70 leading-relaxed">
+              Launch network, web, and endpoint scans from one calm console — results stay with your team.
+            </p>
+          </div>
+          <p className="relative z-10 text-xs text-white/40">PentestAI · private workspace</p>
+        </section>
 
-        <p className="mt-6 text-center text-sm text-surface-muted">
-          No account?{" "}
-          <Link to="/register" className="text-brand-700 font-medium hover:underline">
-            Create one
-          </Link>
-        </p>
+        {/* Right door — sign-in form */}
+        <section className="login-door login-door--right flex items-center justify-center px-6 py-12 bg-[#fffcf7]">
+          <form
+            onSubmit={handleSubmit}
+            className="w-full max-w-md rise"
+            aria-busy={loading || opening}
+          >
+            <div className="lg:hidden flex items-center gap-2 mb-8">
+              <img src={Logo} alt="PentestAI" className="h-9 w-9 rounded-[10px] object-contain" />
+              <span className="font-display font-semibold text-lg">PentestAI</span>
+            </div>
+            <p className="page-kicker">Welcome back</p>
+            <h2 className="page-title">Sign in</h2>
+            <p className="page-sub">Use your workspace email to continue.</p>
+
+            <div className="mt-8 space-y-4">
+              <label className="block">
+                <span className="text-sm font-medium mb-1.5 block">Email</span>
+                <input
+                  className="field"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@company.com"
+                  disabled={loading || opening}
+                  autoComplete="email"
+                />
+              </label>
+              <label className="block">
+                <span className="text-sm font-medium mb-1.5 block">Password</span>
+                <input
+                  className="field"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  disabled={loading || opening}
+                  autoComplete="current-password"
+                />
+              </label>
+              <button className="btn btn-ink w-full mt-2" disabled={loading || opening}>
+                {opening ? "Entering…" : loading ? "Signing in…" : "Continue"}
+              </button>
+            </div>
+
+            <p className="mt-8 text-sm text-mute">
+              New here?{" "}
+              <Link to="/register" className="text-accent font-semibold underline-offset-2 hover:underline">
+                Create a workspace
+              </Link>
+              {" · "}
+              <a href="/landing.html" className="text-accent font-semibold underline-offset-2 hover:underline">
+                Back to home
+              </a>
+            </p>
+          </form>
+        </section>
       </div>
     </div>
   );

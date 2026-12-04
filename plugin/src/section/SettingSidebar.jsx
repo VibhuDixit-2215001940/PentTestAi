@@ -14,7 +14,7 @@ function SettingSidebar({ setActiveSection, activeSection }) {
   return (
     <aside className="w-64 h-screen flex flex-col border-r border-surface-border bg-white/90 backdrop-blur-sm">
       <div className="px-5 pt-6 pb-4 flex items-center gap-3">
-        <img src={Logo} alt="PentestAI" className="h-9 w-9 object-contain" />
+        <img src={Logo} alt="PentestAI" className="h-9 w-9 rounded-[10px] object-contain" />
         <div>
           <p className="font-display text-lg font-semibold tracking-tight text-surface-ink">Settings</p>
           <p className="text-xs text-surface-muted">PentestAI</p>

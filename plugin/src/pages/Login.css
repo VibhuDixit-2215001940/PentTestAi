@@ -1,0 +1,135 @@
+/* Cinematic double-door reveal — Login only */
+
+.login-stage {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  perspective: 1800px;
+  perspective-origin: 50% 50%;
+}
+
+.login-stage__behind {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #000;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.login-stage.is-opening .login-stage__behind {
+  opacity: 1;
+}
+
+/* Dashboard zoom-out reveal (synced with doors) */
+.login-stage__reveal-scale {
+  width: 100%;
+  height: 100%;
+  transform: scale(1.18);
+  transform-origin: center center;
+  opacity: 0.88;
+  will-change: transform, opacity;
+}
+
+.login-stage.is-opening .login-stage__reveal-scale {
+  animation: loginRevealZoom 2.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes loginRevealZoom {
+  0% {
+    transform: scale(1.18);
+    opacity: 0.88;
+  }
+  55% {
+    transform: scale(1.05);
+    opacity: 0.97;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.login-doors {
+  position: relative;
+  z-index: 10;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr;
+  transform-style: preserve-3d;
+}
+
+@media (min-width: 1024px) {
+  .login-doors {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.login-door {
+  position: relative;
+  min-height: 100vh;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform;
+  /* Slower, smoother cinematic swing */
+  transition: transform 2.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.login-door--left {
+  transform-origin: left center;
+}
+
+.login-door--right {
+  transform-origin: right center;
+}
+
+.login-stage.is-opening .login-door--left {
+  transform: rotateY(-102deg);
+}
+
+.login-stage.is-opening .login-door--right {
+  transform: rotateY(102deg);
+}
+
+/* Soft shadow while doors swing */
+.login-stage.is-opening .login-door--left,
+.login-stage.is-opening .login-door--right {
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.55);
+}
+
+@media (max-width: 1023px) {
+  .login-door--left {
+    display: none;
+  }
+
+  .login-door--right {
+    transform-origin: center center;
+  }
+
+  .login-stage.is-opening .login-door--right {
+    transform: rotateY(88deg) scale(0.98);
+    opacity: 0.12;
+    transition:
+      transform 2.35s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 2.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-door {
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+
+  .login-stage.is-opening .login-door--left,
+  .login-stage.is-opening .login-door--right {
+    transform: none;
+    opacity: 0;
+  }
+
+  .login-stage.is-opening .login-stage__reveal-scale {
+    animation: none;
+    transform: scale(1);
+    opacity: 1;
+  }
+}

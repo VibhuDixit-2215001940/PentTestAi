@@ -1,133 +1,45 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import introJs from 'intro.js';
-import { postAPI, getAPI } from '../caller/axiosUrls';
-
-import 'intro.js/introjs.css';
+import { postAPI, getAPI } from "../caller/axiosUrls";
 
 const EndpointScan = () => {
-  const [formData, setFormData] = useState({
-    scanName: "",
-    description: "",
-  });
-
-  const [animation, setAnimation] = useState("animate__bounceInUp"); // Default animation
+  const [formData, setFormData] = useState({ scanName: "", description: "" });
   const [loading, setLoading] = useState(false);
   const [agentOnline, setAgentOnline] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const hasSeenIntro_endpoint_scan = localStorage.getItem("hasSeenIntro_endpoint_scan");
-
-    if (!hasSeenIntro_endpoint_scan) {
-      let introStarted = false;
-
-      const timer = setTimeout(() => {
-        if (document.visibilityState === "visible") {
-          introStarted = true;
-
-          const intro = introJs();
-
-          // Select elements
-          const step1 = document.querySelector("[data-step='1']");
-          const step2 = document.querySelector("[data-step='2']");
-          const steps = [];
-
-          if (step1) {
-            steps.push({
-              element: step1,
-              intro: "Enter the details about the new scan here.",
-              position: "right",
-            });
-          }
-
-          if (step2) {
-            steps.push({
-              element: step2,
-              intro: "After filling the entries, click here to create scan.",
-              position: "right",
-            });
-          }
-
-          if (steps.length > 0) {
-            intro.setOptions({
-              steps,
-              showProgress: true,
-              showBullets: false,
-              disableInteraction: true,
-              scrollToElement: true,
-              scrollPadding: 50,
-            });
-
-            intro.start();
-            localStorage.setItem("hasSeenIntro_endpoint_scan", "true");
-          } else {
-            console.error("One or more Intro.js elements not found!");
-          }
-        }
-      }, 1000);
-
-      const handleTabChange = () => {
-        if (!introStarted) {
-          clearTimeout(timer);
-        }
-      };
-
-      document.addEventListener("visibilitychange", handleTabChange);
-
-      return () => {
-        clearTimeout(timer);
-        document.removeEventListener("visibilitychange", handleTabChange);
-      };
-    }
-  }, []);
-
-  useEffect(() => {
-    const checkAgentStatus = async () => {
+    const check = async () => {
       try {
         const response = await getAPI("/agent/online-status");
-        setAgentOnline(response.is_online);
-      } catch (error) {
-        console.error("Failed to fetch agent status:", error);
+        setAgentOnline(!!response.is_online);
+      } catch {
+        setAgentOnline(false);
       }
     };
-
-    checkAgentStatus();
-    const interval = setInterval(checkAgentStatus, 10000); // Check every 10s
+    check();
+    const interval = setInterval(check, 10000);
     return () => clearInterval(interval);
   }, []);
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleCancel = () => {
-    setAnimation("animate__bounceOutDown"); // Apply bounce-out animation
-    setTimeout(() => {
-      navigate("/panel/newscan"); // Navigate after animation completes
-    }, 500);
-  };
+  const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     if (!formData.scanName) {
-      toast("Scan Name is required!", {
-        icon: "⚠️",
-      });
+      toast("Scan name is required", { icon: "⚠️" });
       return;
     }
-
     setLoading(true);
     try {
       const response = await postAPI("/scans/", {
         scan_name: formData.scanName,
         description: formData.description,
-        target: "", // No target needed for endpoint scan
-        type: "Endpoint Scan"
+        target: "",
+        type: "Endpoint Scan",
       });
-      toast.success(response.message);
+      toast.success(response.message || "Scan created");
       navigate(`/panel/scan/${response.new_scan_id}`);
     } catch (error) {
       toast.error(error.message);
@@ -137,64 +49,39 @@ const EndpointScan = () => {
   };
 
   return (
-    <div className={`overflow-hidden h-full w-full flex justify-center items-center text-white `}>
-
-      <div className={`relative z-10 w-[80%] animate__animated ${animation}`}>
-        <h2 className="text-center w-[50%] mx-auto rounded-lg bg-neutral-900 py-2 px-6 text-3xl font-semibold flex items-center justify-center gap-3">
-          Endpoint Scan
-          <span className={`h-3 w-3 rounded-full ${agentOnline ? "bg-green-500 shadow-[0_0_10px_#22c55e]" : "bg-red-500"} animate-pulse`} title={agentOnline ? "Agent Online" : "Agent Offline"}></span>
-        </h2>
-
-        <form onSubmit={handleSubmit} className="space-y-2 text-black my-6">
-          {/* Scan Name */}
-          <div data-step="1" data-intro="These are important scan options. Click to continue.">
-            <div>
-              <p className="block text-sm font-medium text-white">Scan Name</p>
-              <input
-                type="text"
-                name="scanName"
-                disabled={loading}
-                value={formData.scanName}
-                onChange={handleChange}
-                placeholder="Enter Scan Name"
-                className="w-full p-2 mt-1 border border-black rounded-lg focus:ring focus:ring-black placeholder:text-gray-700"
-              />
-            </div>
-
-            {/* Description */}
-            <div>
-              <p className="block text-sm font-medium text-white">Description</p>
-              <textarea
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                disabled={loading}
-                placeholder="Scan description"
-                className="w-full p-2 mt-1 border border-black rounded-lg focus:ring focus:ring-black placeholder:text-gray-700"
-                rows="3"
-              />
-            </div>
-          </div>
-          {/* Start Scan Button */}
-          <div className="mx-auto flex w-full gap-5 justify-center">
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="custom-btn_multicolor !min-h-[20px] !px-[35px] !self-center !mt-[20px] !text-[15px] !rounded-[85.5px] !py-[15px] !w-[210px]"
-            >
-              Go Back
-            </button>
-            <button
-              data-step="2" data-intro="After filling the entries, click here to start scan"
-              type="submit"
-              disabled={loading}
-              className="custom-btn_multicolor disabled:opacity-50 !min-h-[20px] !px-[35px] !self-center !mt-[20px] !text-[15px] !rounded-[85.5px] !py-[15px] !w-[210px]"
-            >
-              {loading ? "Starting..." : "Create Scan"}
-            </button>
-          </div>
-        </form>
+    <div className="rise max-w-2xl mx-auto space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="page-kicker">Launch</p>
+          <h1 className="page-title">Endpoint scan</h1>
+          <p className="page-sub">Runs on the machine where your agent is installed.</p>
+        </div>
+        <span
+          className={`shrink-0 mt-2 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+            agentOnline
+              ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
+          <span className={`h-2 w-2 rounded-full ${agentOnline ? "bg-emerald-500" : "bg-red-500"}`} />
+          Agent {agentOnline ? "online" : "offline"}
+        </span>
       </div>
+
+      <form onSubmit={handleSubmit} className="rounded-[24px] border border-line bg-panel p-6 space-y-4">
+        <label className="block">
+          <span className="text-sm font-medium mb-1.5 block">Scan name</span>
+          <input className="field" name="scanName" disabled={loading} value={formData.scanName} onChange={handleChange} placeholder="e.g. Laptop baseline" />
+        </label>
+        <label className="block">
+          <span className="text-sm font-medium mb-1.5 block">Description</span>
+          <textarea className="field min-h-[100px]" name="description" disabled={loading} value={formData.description} onChange={handleChange} placeholder="Optional notes" rows={3} />
+        </label>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <button type="button" className="btn btn-ghost" onClick={() => navigate("/panel/newscan")}>Go back</button>
+          <button type="submit" className="btn btn-accent" disabled={loading}>{loading ? "Creating…" : "Create scan"}</button>
+        </div>
+      </form>
     </div>
   );
 };
