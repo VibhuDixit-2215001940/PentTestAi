@@ -10,6 +10,7 @@ from .notification import router as notification_router
 from .scannerHealth import router as scannerHealth_router
 from .aboutUs import router as aboutUs_router
 from .agent import router as agent_router
+from .contact import router as contact_router
 
 # Aggregate routers for easier inclusion in the main app
 api_router = [
@@ -23,7 +24,8 @@ api_router = [
     notification_router, 
     scannerHealth_router, 
     aboutUs_router, 
-    agent_router
+    agent_router,
+    contact_router,
 ]
 
 __all__ = [
@@ -39,5 +41,6 @@ __all__ = [
     "scannerHealth_router",
     "aboutUs_router",
     "agent_router",
+    "contact_router",
     "api_router"
 ]

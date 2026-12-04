@@ -4,24 +4,34 @@ import { WavePanel } from "../components/SoftCardWaves";
 
 const faqs = [
   {
-    question: "Can I use this tool without prior cybersecurity knowledge?",
+    question: "Do I need to be a hoodie-wearing hacker to use PentestAI?",
     answer:
-      "Yes. The interface guides you step by step whether you are a business owner, IT admin, or security pro.",
+      "Nope. If you can click buttons and survive a CAPTCHA, you’re qualified. We handle the scary terminal energy — you handle the “please fix this before Friday” energy.",
   },
   {
-    question: "What is VAPT?",
+    question: "What is VAPT, in human words?",
     answer:
-      "Vulnerability Assessment and Penetration Testing — identify, analyze, and resolve security weaknesses by simulating real-world attacks.",
+      "It’s basically a controlled heist against your own systems. We find the unlocked windows before someone else does — legally, politely, and with a report instead of a ransom note.",
   },
   {
-    question: "Why do I need VAPT for my business?",
+    question: "Is “Password123!” still a personality trait?",
     answer:
-      "It finds gaps before attackers do, supports compliance, and reduces breach risk.",
+      "Yes, and attackers adore consistency. Strong unique passwords (and MFA) beat clever usernames every time. Your childhood pet’s name is not a security strategy.",
   },
   {
-    question: "How frequently should I conduct a VAPT scan?",
+    question: "Will this catch SQL injection… or just my feelings?",
     answer:
-      "Quarterly is a solid baseline, plus after major releases, infrastructure changes, or incidents.",
+      "Both, hopefully. Poor input validation is how “admin’ OR ‘1’=‘1” becomes a career-ending plot twist. Scans help you find those plot holes early.",
+  },
+  {
+    question: "Why bother scanning if we “have a firewall”?",
+    answer:
+      "Because a firewall is a locked front door, not a sealed vault. Misconfigs, outdated apps, and that one forgotten admin panel still throw parties out back.",
+  },
+  {
+    question: "How often should we run security scans?",
+    answer:
+      "Quarterly is the adulting baseline. Also after big releases, cloud changes, or whenever someone says “it worked on my machine” with suspicious confidence.",
   },
 ];
 

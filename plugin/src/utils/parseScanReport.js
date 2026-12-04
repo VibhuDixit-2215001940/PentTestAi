@@ -98,6 +98,30 @@ function parseSecurityHeaders(doc) {
   return { grade, rows };
 }
 
+function parseCookieSecurity(doc) {
+  const table = doc.querySelector("table.cookie-security");
+  if (!table) {
+    const empty = doc.querySelector(".cookie-security-empty");
+    if (empty) {
+      return { summary: clean(empty.textContent), rows: [], issueCount: 0 };
+    }
+    return { summary: null, rows: [], issueCount: 0 };
+  }
+  const head = clean(table.querySelector("thead th:last-child")?.textContent || "");
+  const summary = head.replace(/^Issues/i, "").trim() || null;
+  const rows = Array.from(table.querySelectorAll("tbody tr")).map((tr) => {
+    const tds = Array.from(tr.querySelectorAll("td")).map((td) => clean(td.textContent));
+    const name = clean((tds[0] || "").replace(/\(session\)|\(other\)/gi, ""));
+    const secure = /✅/.test(tds[1] || "");
+    const httponly = /✅/.test(tds[2] || "");
+    const samesite = stripEmojiStatus(tds[3] || "") || "missing";
+    const issues = stripEmojiStatus(tds[4] || "");
+    return { name, secure, httponly, samesite, issues };
+  });
+  const issueCount = rows.filter((r) => r.issues && !/^none$/i.test(r.issues)).length;
+  return { summary, rows, issueCount };
+}
+
 function parseDns(doc) {
   const sections = [];
   Array.from(doc.querySelectorAll("h3")).forEach((h) => {
@@ -220,6 +244,7 @@ export function parseScanReport(reportHtml = "") {
       conclusion: "",
       severity: { Critical: 0, High: 0, Medium: 0, Low: 0, Info: 0 },
       securityHeaders: { grade: null, rows: [] },
+      cookieSecurity: { summary: null, rows: [], issueCount: 0 },
       ports: [],
       portsChecked: false,
       subdomains: [],
@@ -261,6 +286,7 @@ export function parseScanReport(reportHtml = "") {
     conclusion,
     severity: parseSeverity(doc),
     securityHeaders: parseSecurityHeaders(doc),
+    cookieSecurity: parseCookieSecurity(doc),
     ...(() => {
       const p = parsePorts(doc);
       return { ports: p.ports, portsChecked: p.checked };

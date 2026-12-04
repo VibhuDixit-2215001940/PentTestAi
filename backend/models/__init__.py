@@ -8,6 +8,12 @@ from .scan_result import SeverityLevel, ScanResult, ScanResultCreate
 from .notification import Notification
 from .agent import Agent
 from .agent_log import AgentLog
+from .contact_enquiry import (
+    ContactEnquiry,
+    ContactSubmitRequest,
+    ContactSubmitResponse,
+    ALLOWED_SERVICES,
+)
 
 __all__ = [
     "Base",
@@ -35,4 +41,8 @@ __all__ = [
     "Agent",
     "AgentLog",
     "ActivationPass",
+    "ContactEnquiry",
+    "ContactSubmitRequest",
+    "ContactSubmitResponse",
+    "ALLOWED_SERVICES",
 ]

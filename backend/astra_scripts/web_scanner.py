@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 import concurrent.futures
 import threading
 import platform
+import logging
 CREATE_NO_WINDOW = 0x08000000 if platform.system() == "Windows" else 0
 
 # Add current directory to sys.path to ensure local imports work regardless of execution context
@@ -31,11 +32,13 @@ try:
     from .data import web_tool_cmd, web_tool_names, tool_resp, tool_status, tools_precheck, bcolors
     from .astra_utils import display_time, url_maker, check_internet, vul_remed_info, helper, clear
     from .style import Spinner, logo
+    from .passive_checks import run_all_passive_web_checks
 except (ImportError, ValueError):
     from formating import generate_report
     from data import web_tool_cmd, web_tool_names, tool_resp, tool_status, tools_precheck, bcolors
     from astra_utils import display_time, url_maker, check_internet, vul_remed_info, helper, clear
     from style import Spinner, logo
+    from passive_checks import run_all_passive_web_checks
 
 resource_base = getattr(sys, "_MEIPASS", os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")))
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -229,6 +232,17 @@ def run_web_scan(target='', ref='123', return_results=False, cancel_event=None):
                                 rs_vul_list.append(tool_names[tool_index][arg1] + "*" + tool_names[tool_index][arg2])
                 except Exception as e:
                     logging.error(f"Future execution error: {e}")
+
+    # Passive / safe-active Phase-1 checks (Python helpers — not legacy shell tool slots)
+    if cancel_event and cancel_event.is_set():
+        return {}, "<p>Scan Cancelled</p>"
+    print(bcolors.OKBLUE + "[+] Running passive web security checks..." + bcolors.ENDC)
+    passive = run_all_passive_web_checks(target, cancel_event=cancel_event)
+    scan_results.update(passive)
+    for key in passive:
+        print(bcolors.OKGREEN + f"✅ {key} completed" + bcolors.ENDC)
+    if cancel_event and cancel_event.is_set():
+        return {}, "<p>Scan Cancelled</p>"
 
     html_filename = f"{scan_results['Reference ID']}_final_report.html"
     write_target = None if return_results else astra_scripts_write_path

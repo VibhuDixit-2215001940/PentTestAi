@@ -1173,6 +1173,315 @@ def format_security_headers(scan_results):
         table_html += f"<tr><td style='padding: 10px; border: 1px solid black;'>{html.escape(h)}</td><td style='padding: 10px; border: 1px solid black;'>{status}</td></tr>"
     return table_html + "</tbody></table>"
 
+
+def format_cookie_security(scan_results):
+    """Render Cookie Security Audit section from passive_checks output."""
+    try:
+        from .passive_checks import parse_cookie_security_report
+    except (ImportError, ValueError):
+        from passive_checks import parse_cookie_security_report
+
+    raw = scan_results.get("Cookie Security Audit", "")
+    parsed = parse_cookie_security_report(raw)
+    if parsed.get("error"):
+        return (
+            "<p class='cookie-security-empty'>"
+            f"{html.escape(str(parsed['error']))}"
+            "</p>"
+        )
+
+    sev = parsed.get("summary", {}).get("max_severity", "Info")
+    issue_count = parsed.get("summary", {}).get("issues", 0)
+    cookie_count = parsed.get("summary", {}).get("cookies", 0)
+    color_map = {
+        "Critical": "#D32F2F",
+        "High": "#F44336",
+        "Medium": "#FF9800",
+        "Low": "#FFC107",
+        "Info": "#4CAF50",
+    }
+    color = color_map.get(sev, "#4CAF50")
+
+    meta_bits = []
+    if parsed.get("url"):
+        meta_bits.append(f"URL: {html.escape(str(parsed['url']))}")
+    if parsed.get("status") is not None:
+        meta_bits.append(f"HTTP {html.escape(str(parsed['status']))}")
+    meta_html = (
+        f"<p style='margin: 8px 0 12px; color: #555;'>{' · '.join(meta_bits)}</p>"
+        if meta_bits
+        else ""
+    )
+    notes = "".join(
+        f"<p style='margin: 4px 0; color: #666;'>{html.escape(n)}</p>"
+        for n in (parsed.get("notes") or []) + (parsed.get("info") or [])
+    )
+
+    if not parsed.get("cookies"):
+        return (
+            f"{meta_html}{notes}"
+            "<p class='cookie-security-empty'>No Set-Cookie headers observed on the assessed response. "
+            "Session cookies may still be set after authentication — re-test authenticated flows manually.</p>"
+        )
+
+    rows = []
+    for c in parsed["cookies"]:
+        ok_secure = "✅" if c.get("secure") else "❌"
+        ok_http = "✅" if c.get("httponly") else "❌"
+        ss = c.get("samesite") or "missing"
+        ok_ss = "✅" if ss and ss.lower() != "missing" else "❌"
+        issues = c.get("issues") or "None"
+        badge = "session" if c.get("session_like") else "other"
+        rows.append(
+            "<tr>"
+            f"<td style='padding: 10px; border: 1px solid black;'>"
+            f"<code>{html.escape(c.get('name') or '')}</code>"
+            f" <span style='font-size: 11px; color: #777;'>({badge})</span></td>"
+            f"<td style='padding: 10px; border: 1px solid black; text-align: center;'>{ok_secure}</td>"
+            f"<td style='padding: 10px; border: 1px solid black; text-align: center;'>{ok_http}</td>"
+            f"<td style='padding: 10px; border: 1px solid black; text-align: center;'>{ok_ss} {html.escape(ss)}</td>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(issues)}</td>"
+            "</tr>"
+        )
+
+    header = (
+        f"<table class='cookie-security' style='width: 100%; border-collapse: collapse; margin-top: 10px;'>"
+        f"<thead><tr>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Cookie</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Secure</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>HttpOnly</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>SameSite</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>"
+        f"Issues <span style='margin-left: 8px; padding: 3px 8px; background: rgba(0,0,0,0.2); border-radius: 3px;'>"
+        f"{html.escape(sev)} · {issue_count} issue(s) · {cookie_count} cookie(s)</span></th>"
+        f"</tr></thead><tbody>"
+    )
+    return meta_html + notes + header + "".join(rows) + "</tbody></table>"
+
+
+def format_cors_misconfig(scan_results):
+    """Render CORS Misconfiguration Check from passive_checks output."""
+    try:
+        from .passive_checks import parse_cors_misconfig_report
+    except (ImportError, ValueError):
+        from passive_checks import parse_cors_misconfig_report
+
+    raw = scan_results.get("CORS Misconfiguration Check", "")
+    parsed = parse_cors_misconfig_report(raw)
+    if parsed.get("error"):
+        return f"<p class='cors-check-empty'>{html.escape(str(parsed['error']))}</p>"
+
+    sev = parsed.get("summary", {}).get("max_severity", "Info")
+    issue_count = parsed.get("summary", {}).get("issues", 0)
+    color_map = {
+        "Critical": "#D32F2F",
+        "High": "#F44336",
+        "Medium": "#FF9800",
+        "Low": "#FFC107",
+        "Info": "#4CAF50",
+    }
+    color = color_map.get(sev, "#4CAF50")
+    meta = ""
+    if parsed.get("url"):
+        meta = (
+            f"<p style='margin: 8px 0 12px; color: #555;'>URL: {html.escape(str(parsed['url']))}"
+            f"{' · HTTP ' + html.escape(str(parsed['status'])) if parsed.get('status') else ''}</p>"
+        )
+
+    findings = parsed.get("findings") or []
+    if not findings:
+        return (
+            f"{meta}"
+            "<p class='cors-check-empty'>No CORS misconfiguration indicators detected on probed Origins "
+            "(baseline, attacker Origin, null). This is a safe-active check of response headers only.</p>"
+        )
+
+    rows = []
+    for f in findings:
+        rows.append(
+            "<tr>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(f.get('severity') or '')}</td>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(f.get('title') or '')}</td>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(f.get('detail') or '')}</td>"
+            "</tr>"
+        )
+    return (
+        f"{meta}"
+        f"<table class='cors-check' style='width: 100%; border-collapse: collapse; margin-top: 10px;'>"
+        f"<thead><tr>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Severity</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Finding</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>"
+        f"Detail <span style='margin-left: 8px; padding: 3px 8px; background: rgba(0,0,0,0.2); border-radius: 3px;'>"
+        f"{html.escape(sev)} · {issue_count} issue(s)</span></th>"
+        f"</tr></thead><tbody>{''.join(rows)}</tbody></table>"
+    )
+
+
+def _finding_table(css_class, findings, empty_msg, sev, issue_count, meta_html=""):
+    if not findings:
+        return f"{meta_html}<p class='{css_class}-empty'>{empty_msg}</p>"
+    color_map = {
+        "Critical": "#D32F2F",
+        "High": "#F44336",
+        "Medium": "#FF9800",
+        "Low": "#FFC107",
+        "Info": "#4CAF50",
+    }
+    color = color_map.get(sev, "#4CAF50")
+    rows = []
+    for f in findings:
+        rows.append(
+            "<tr>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(f.get('severity') or '')}</td>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(f.get('title') or '')}</td>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(f.get('detail') or '')}</td>"
+            "</tr>"
+        )
+    return (
+        f"{meta_html}"
+        f"<table class='{css_class}' style='width: 100%; border-collapse: collapse; margin-top: 10px;'>"
+        f"<thead><tr>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Severity</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Finding</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>"
+        f"Detail <span style='margin-left: 8px; padding: 3px 8px; background: rgba(0,0,0,0.2); border-radius: 3px;'>"
+        f"{html.escape(sev)} · {issue_count} issue(s)</span></th>"
+        f"</tr></thead><tbody>{''.join(rows)}</tbody></table>"
+    )
+
+
+def format_http_methods(scan_results):
+    try:
+        from .passive_checks import parse_http_methods_report
+    except (ImportError, ValueError):
+        from passive_checks import parse_http_methods_report
+
+    parsed = parse_http_methods_report(scan_results.get("HTTP Methods Inventory", ""))
+    if parsed.get("error"):
+        return f"<p class='http-methods-empty'>{html.escape(str(parsed['error']))}</p>"
+    meta = ""
+    if parsed.get("url"):
+        meta = f"<p style='margin: 8px 0 12px; color: #555;'>URL: {html.escape(str(parsed['url']))}</p>"
+    methods = parsed.get("methods") or []
+    method_html = (
+        f"<p><strong>Advertised methods:</strong> {html.escape(', '.join(methods)) if methods else 'None listed'}</p>"
+    )
+    info = "".join(f"<p style='color:#666'>{html.escape(i)}</p>" for i in (parsed.get("info") or []))
+    sev = parsed.get("summary", {}).get("max_severity", "Info")
+    issues = parsed.get("summary", {}).get("issues", 0)
+    return method_html + info + _finding_table(
+        "http-methods",
+        parsed.get("findings") or [],
+        "No dangerous HTTP methods advertised or TRACE-enabled indicators on this origin.",
+        sev,
+        issues,
+        meta_html=meta,
+    )
+
+
+def format_sensitive_paths(scan_results):
+    try:
+        from .passive_checks import parse_sensitive_path_report
+    except (ImportError, ValueError):
+        from passive_checks import parse_sensitive_path_report
+
+    parsed = parse_sensitive_path_report(scan_results.get("Sensitive Path Exposure", ""))
+    if parsed.get("error"):
+        return f"<p class='sensitive-paths-empty'>{html.escape(str(parsed['error']))}</p>"
+    meta = ""
+    if parsed.get("base"):
+        meta = f"<p style='margin: 8px 0 12px; color: #555;'>Base: {html.escape(str(parsed['base']))}</p>"
+    exposed = parsed.get("exposed") or []
+    if not exposed:
+        return (
+            f"{meta}<p class='sensitive-paths-empty'>No common sensitive files/paths returned a confident 200 "
+            "on this low-rate probe set (soft-404 filtered).</p>"
+        )
+    sev = parsed.get("summary", {}).get("max_severity", "Info")
+    color_map = {
+        "Critical": "#D32F2F",
+        "High": "#F44336",
+        "Medium": "#FF9800",
+        "Low": "#FFC107",
+        "Info": "#4CAF50",
+    }
+    color = color_map.get(sev, "#4CAF50")
+    rows = []
+    for item in exposed:
+        rows.append(
+            "<tr>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(item.get('severity') or '')}</td>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(item.get('category') or '')}</td>"
+            f"<td style='padding: 10px; border: 1px solid black;'><code>{html.escape(item.get('path') or '')}</code></td>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(item.get('status') or '')}</td>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape((item.get('snippet') or '')[:100])}</td>"
+            "</tr>"
+        )
+    count = parsed.get("summary", {}).get("exposed", len(exposed))
+    return (
+        f"{meta}"
+        f"<table class='sensitive-paths' style='width: 100%; border-collapse: collapse; margin-top: 10px;'>"
+        f"<thead><tr>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Severity</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Category</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Path</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Status</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>"
+        f"Snippet <span style='margin-left: 8px; padding: 3px 8px; background: rgba(0,0,0,0.2); border-radius: 3px;'>"
+        f"{html.escape(sev)} · {count} exposed</span></th>"
+        f"</tr></thead><tbody>{''.join(rows)}</tbody></table>"
+    )
+
+
+def format_openapi_discovery(scan_results):
+    try:
+        from .passive_checks import parse_openapi_discovery_report
+    except (ImportError, ValueError):
+        from passive_checks import parse_openapi_discovery_report
+
+    parsed = parse_openapi_discovery_report(scan_results.get("OpenAPI Discovery", ""))
+    if parsed.get("error"):
+        return f"<p class='openapi-discovery-empty'>{html.escape(str(parsed['error']))}</p>"
+    meta = ""
+    if parsed.get("base"):
+        meta = f"<p style='margin: 8px 0 12px; color: #555;'>Base: {html.escape(str(parsed['base']))}</p>"
+    found = parsed.get("found") or []
+    if not found:
+        return (
+            f"{meta}<p class='openapi-discovery-empty'>No public OpenAPI/Swagger/GraphQL documentation paths "
+            "were confidently detected.</p>"
+        )
+    sev = parsed.get("summary", {}).get("max_severity", "Info")
+    color = {"Medium": "#FF9800", "Info": "#4CAF50", "High": "#F44336"}.get(sev, "#4CAF50")
+    rows = []
+    for item in found:
+        rows.append(
+            "<tr>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(item.get('kind') or '')}</td>"
+            f"<td style='padding: 10px; border: 1px solid black;'><code>{html.escape(item.get('path') or '')}</code></td>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(item.get('status') or '')}</td>"
+            f"<td style='padding: 10px; border: 1px solid black;'>{html.escape(item.get('size') or '')}</td>"
+            "</tr>"
+        )
+    finding_note = ""
+    for f in parsed.get("findings") or []:
+        finding_note += (
+            f"<p><strong>{html.escape(f.get('severity') or '')}:</strong> "
+            f"{html.escape(f.get('title') or '')} — {html.escape(f.get('detail') or '')}</p>"
+        )
+    return (
+        f"{meta}{finding_note}"
+        f"<table class='openapi-discovery' style='width: 100%; border-collapse: collapse; margin-top: 10px;'>"
+        f"<thead><tr>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Kind</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Path</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Status</th>"
+        f"<th style='padding: 10px; border: 1px solid white; background-color: {color} !important; color: white !important;'>Size</th>"
+        f"</tr></thead><tbody>{''.join(rows)}</tbody></table>"
+    )
+
+
 def format_executive_summary(scan, total_vuln, target):
     """Generates a cross-compatible executive summary for web and network scans."""
     # Web keys
@@ -1672,6 +1981,11 @@ def generate_report(scan_results, template_name="report.html", output_name="fina
         "{{ SCAN_DATE }}": scan_results.get("Scan Date", "N.A."),
         "{{ TARGET }}": scan_results.get("Target", "N.A."),
         "{{ SECURITY_HEADERS }}": format_security_headers(scan_results),
+        "{{ COOKIE_SECURITY }}": format_cookie_security(scan_results),
+        "{{ CORS_CHECK }}": format_cors_misconfig(scan_results),
+        "{{ HTTP_METHODS }}": format_http_methods(scan_results),
+        "{{ SENSITIVE_PATHS }}": format_sensitive_paths(scan_results),
+        "{{ OPENAPI_DISCOVERY }}": format_openapi_discovery(scan_results),
         "{{ ASSET_RESULTS }}": format_asset_results(scan_results, premium_user),
         "{{DNS RECORDS}}": format_dns_records(scan_results),
         "{{TOTAL_VULNS}}": str(total_vuln_cached),

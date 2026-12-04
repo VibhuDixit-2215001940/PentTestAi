@@ -444,6 +444,21 @@
         </div>
         <h3>Security Headers analysis</h3> 
         {{ SECURITY_HEADERS }}
+        <h3>Cookie Security analysis</h3>
+        <p>Reviews Set-Cookie attributes (Secure, HttpOnly, SameSite) on the unauthenticated response. Session cookies issued only after login may require a follow-up authenticated check.</p>
+        {{ COOKIE_SECURITY }}
+        <h3>CORS Misconfiguration analysis</h3>
+        <p>Safe-active Origin probes check for reflected Origins, null Origin acceptance, and dangerous wildcard + credentials combinations.</p>
+        {{ CORS_CHECK }}
+        <h3>HTTP Methods inventory</h3>
+        <p>OPTIONS/Allow inventory plus a single TRACE probe. Dangerous verbs are reported when advertised — no destructive requests are sent.</p>
+        {{ HTTP_METHODS }}
+        <h3>Sensitive path exposure</h3>
+        <p>Low-rate checks for common sensitive files (e.g. .git, .env, backups, robots.txt, security.txt) with soft-404 filtering.</p>
+        {{ SENSITIVE_PATHS }}
+        <h3>OpenAPI / Swagger discovery</h3>
+        <p>GET-only discovery of public API documentation and GraphQL endpoints that expand the attack surface.</p>
+        {{ OPENAPI_DISCOVERY }}
         <h3>Ports Exposed</h3>
         <p>Exposed ports analysis identifies which network entry points are accessible from the internet, helping detect unnecessary or risky services that could be exploited.</p>
         <ul class="open-ports-list">

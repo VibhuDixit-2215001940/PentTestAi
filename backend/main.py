@@ -101,6 +101,10 @@ app.include_router(agent_router, prefix="/api") # For frontend (/api/agent/onlin
 for router in api_router:
     app.include_router(router) # Standard inclusion (e.g., /agent, /scans, etc.)
 
+# Alias with /api prefix for contact (frontend / production proxies)
+from routes.contact import router as contact_router  # noqa: E402
+app.include_router(contact_router, prefix="/api")
+
 if __name__ == "__main__":
     import uvicorn
     host = os.getenv("HOST", "0.0.0.0")

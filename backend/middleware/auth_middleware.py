@@ -19,7 +19,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
             "/openapi.json", 
             "/docs", 
             "/docs/oauth2-redirect",
-            "/redoc"
+            "/redoc",
+            "/contact/submit",
+            "/api/contact/submit",
         ]
 
         def is_public_path(path: str) -> bool:

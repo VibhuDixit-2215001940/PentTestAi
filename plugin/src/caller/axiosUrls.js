@@ -9,8 +9,12 @@ const handleResponseError = (error) => {
             throw new Error(`(Not Found) Incorrect API call - ${error}`);
         } else if (data.message) {
             throw new Error(`${data.message}`);
+        } else if (Array.isArray(data.detail)) {
+            const first = data.detail[0];
+            const msg = first?.msg || first?.message || "Invalid request";
+            throw new Error(msg);
         } else {
-            throw new Error(`${data.detail}`);
+            throw new Error(`${data.detail || "Request failed"}`);
         }
     } else if (error.request) {
         throw new Error(`No response received: Network Error (Couldn't connect to the server)`);

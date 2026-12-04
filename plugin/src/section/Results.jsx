@@ -183,6 +183,9 @@ const Results = () => {
   const headerRows = parsed.securityHeaders.rows || [];
   const presentHeaders = headerRows.filter((r) => r.present).length;
   const missingHeaders = headerRows.filter((r) => !r.present).length;
+  const cookieRows = parsed.cookieSecurity?.rows || [];
+  const cookieSummary = parsed.cookieSecurity?.summary || null;
+  const cookieIssues = parsed.cookieSecurity?.issueCount || 0;
 
   const metricCards = [
     { label: "Total", value: totalFindings, tone: "text-ink" },
@@ -353,6 +356,83 @@ const Results = () => {
               </table>
             </div>
           </WavePanel>
+        </section>
+      )}
+
+      {/* D2. Cookie security */}
+      {(cookieRows.length > 0 || cookieSummary) && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="font-display text-lg font-semibold shell-heading">Cookie security analysis</h2>
+            <p className="text-sm shell-muted">
+              {cookieRows.length
+                ? `${cookieRows.length} cookie${cookieRows.length === 1 ? "" : "s"} · ${cookieIssues} with attribute issues`
+                : cookieSummary || "Cookie attributes assessed from the unauthenticated response"}
+              {cookieSummary && cookieRows.length > 0 ? ` · ${cookieSummary}` : ""}
+            </p>
+          </div>
+          {cookieRows.length > 0 ? (
+            <WavePanel className="rounded-[24px] overflow-hidden" variant="glow">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-line bg-white/50 text-left text-[11px] uppercase tracking-[0.12em] text-mute">
+                      <th className="px-5 py-3 font-semibold">Cookie</th>
+                      <th className="px-5 py-3 font-semibold">Secure</th>
+                      <th className="px-5 py-3 font-semibold">HttpOnly</th>
+                      <th className="px-5 py-3 font-semibold">SameSite</th>
+                      <th className="px-5 py-3 font-semibold hidden md:table-cell">Issues</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line/80">
+                    {cookieRows.map((row) => {
+                      const hasIssue = row.issues && !/^none$/i.test(row.issues);
+                      return (
+                        <tr key={row.name} className="align-top hover:bg-white/40 transition">
+                          <td className="px-5 py-4">
+                            <p className="font-semibold text-ink font-mono text-[13px]">{row.name}</p>
+                            {hasIssue && (
+                              <p className="mt-1 text-xs text-mute md:hidden">{row.issues}</p>
+                            )}
+                          </td>
+                          <td className="px-5 py-4">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
+                                row.secure
+                                  ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                                  : "bg-red-50 text-red-700 ring-red-200"
+                              }`}
+                            >
+                              {row.secure ? "Yes" : "No"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
+                                row.httponly
+                                  ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                                  : "bg-red-50 text-red-700 ring-red-200"
+                              }`}
+                            >
+                              {row.httponly ? "Yes" : "No"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 font-mono text-[13px] text-ink">{row.samesite}</td>
+                          <td className="px-5 py-4 text-mute hidden md:table-cell">
+                            {hasIssue ? row.issues : "None"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </WavePanel>
+          ) : (
+            <WavePanel className="rounded-[24px]" contentClassName="px-5 py-4 text-sm text-mute">
+              {cookieSummary}
+            </WavePanel>
+          )}
         </section>
       )}
 
