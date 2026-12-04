@@ -58,17 +58,17 @@ const Trash = () => {
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {loading ? (
-          <p className="text-sm text-mute">Loading archive…</p>
+          <p className="text-sm shell-muted">Loading archive…</p>
         ) : filtered.length === 0 ? (
-          <div className="sm:col-span-2 lg:col-span-3 rounded-[24px] border border-dashed border-line p-10 text-center">
-            <p className="font-display font-semibold">Archive is empty</p>
-            <p className="text-sm text-mute mt-1">Deleted scans will show up here.</p>
+          <div className="sm:col-span-2 lg:col-span-3 rounded-[24px] border border-dashed border-white/25 p-10 text-center">
+            <p className="font-display font-semibold shell-heading">Archive is empty</p>
+            <p className="text-sm shell-muted mt-1">Deleted scans will show up here.</p>
           </div>
         ) : (
           filtered.map((scan) => (
             <article
               key={scan.id}
-              className="rounded-[22px] border border-line bg-panel p-5 flex flex-col gap-4"
+              className="on-panel rounded-[22px] border border-line bg-panel p-5 flex flex-col gap-4"
             >
               <div>
                 <p className="text-[11px] uppercase tracking-[0.14em] text-mute">{scan.type}</p>
@@ -88,7 +88,7 @@ const Trash = () => {
       {selectedScan && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
           <button className="absolute inset-0 bg-ink/40" onClick={() => setSelectedScan(null)} />
-          <div className="relative w-full max-w-md rounded-3xl bg-panel border border-line p-6">
+          <div className="on-panel relative w-full max-w-md rounded-3xl bg-panel border border-line p-6 text-ink">
             <p className="font-display text-xl font-semibold">Restore “{selectedScan.scan_name}”?</p>
             <p className="mt-2 text-sm text-mute">It will return to your active scans list.</p>
             <div className="mt-6 flex gap-2 justify-end">

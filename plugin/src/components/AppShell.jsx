@@ -219,7 +219,7 @@ export default function AppShell({ children, mode = "app" }) {
         )}
       </header>
 
-      <main className="relative z-10 flex-1 w-full max-w-[1200px] mx-auto px-4 md:px-6 py-8">
+      <main className="app-shell-main relative z-10 flex-1 w-full max-w-[1200px] mx-auto px-4 md:px-6 py-8">
         {children}
       </main>
 

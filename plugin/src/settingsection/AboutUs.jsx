@@ -82,7 +82,7 @@ const AboutUs = () => {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <p className="text-sm text-mute sm:ml-auto">{total} total scans</p>
+            <p className="text-sm shell-muted sm:ml-auto">{total} total scans</p>
           </div>
           <WavePanel className="rounded-[24px] overflow-hidden" variant="end">
             {loading ? (

@@ -240,11 +240,11 @@ const Scaninfo = () => {
   }
 
   if (!scanId) {
-    return <p className="text-center text-mute">Scan not found.</p>;
+    return <p className="text-center shell-muted">Scan not found.</p>;
   }
 
   if (loading) {
-    return <p className="text-sm text-mute rise">Loading scan…</p>;
+    return <p className="text-sm shell-muted rise">Loading scan…</p>;
   }
 
   return (
@@ -253,7 +253,7 @@ const Scaninfo = () => {
         <div>
           <button
             type="button"
-            className="text-sm font-semibold text-accent mb-2"
+            className="text-sm font-semibold shell-crumb mb-2"
             onClick={() => navigate("/panel/allscan")}
           >
             ← Back to scans
@@ -367,8 +367,8 @@ const Scaninfo = () => {
 
       <section className="space-y-4">
         <div>
-          <h2 className="font-display text-lg font-semibold">Scan history</h2>
-          <p className="text-sm text-mute">Previous runs for this configuration</p>
+          <h2 className="font-display text-lg font-semibold shell-heading">Scan history</h2>
+          <p className="text-sm shell-muted">Previous runs for this configuration</p>
         </div>
         <WavePanel className="rounded-[24px] overflow-hidden" variant="end">
           <div className="hidden md:grid grid-cols-[1.2fr_1fr_0.8fr_auto] gap-4 px-5 py-3 text-[11px] uppercase tracking-[0.14em] text-mute border-b border-line bg-canvas/60">

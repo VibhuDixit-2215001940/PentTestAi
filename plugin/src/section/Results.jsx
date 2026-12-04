@@ -99,16 +99,16 @@ const Results = () => {
   };
 
   if (loading) {
-    return <p className="text-sm text-mute rise">Loading report…</p>;
+    return <p className="text-sm shell-muted rise">Loading report…</p>;
   }
 
   if (!fullData || (!fullData.id && !fullData.reference_id && !fullData.scan_name)) {
     return (
       <div className="rise space-y-4">
-        <button type="button" className="text-sm font-semibold text-accent" onClick={() => navigate(`/panel/scan/${scanId}`)}>
+        <button type="button" className="text-sm font-semibold shell-crumb" onClick={() => navigate(`/panel/scan/${scanId}`)}>
           ← Back to scan
         </button>
-        <p className="text-mute">Report not found.</p>
+        <p className="shell-muted">Report not found.</p>
       </div>
     );
   }
@@ -121,7 +121,7 @@ const Results = () => {
         <div>
           <button
             type="button"
-            className="text-sm font-semibold text-accent mb-2"
+            className="text-sm font-semibold shell-crumb mb-2"
             onClick={() => navigate(`/panel/scan/${scanId}`)}
           >
             ← Back to scan
@@ -209,8 +209,8 @@ const Results = () => {
 
       <section className="space-y-4">
         <div>
-          <h2 className="font-display text-lg font-semibold">Findings</h2>
-          <p className="text-sm text-mute">{vulns.length} shown</p>
+          <h2 className="font-display text-lg font-semibold shell-heading">Findings</h2>
+          <p className="text-sm shell-muted">{vulns.length} shown</p>
         </div>
         <WavePanel className="rounded-[24px] overflow-hidden" variant="end">
           {vulns.length === 0 ? (

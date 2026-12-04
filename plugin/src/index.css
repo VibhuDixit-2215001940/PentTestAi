@@ -12,6 +12,12 @@
   --accent: #0b6e4f;
   --accent-2: #c45c26;
   --white: #fffcf7;
+  /* On-dark shell typography (Lightfall / black console) */
+  --shell-heading: #f8fafc;
+  --shell-heading-2: #e2e8f0;
+  --shell-sub: #cbd5e1;
+  --shell-crumb: #34d399;
+  --shell-muted: #94a3b8;
 }
 
 html,
@@ -130,6 +136,83 @@ body {
   margin-top: 0.4rem;
   color: var(--mute);
   max-width: 40rem;
+}
+
+/* Standalone copy on the black Lightfall shell (outside cards) */
+.shell-crumb {
+  color: var(--shell-crumb);
+}
+.shell-heading {
+  color: var(--shell-heading-2);
+}
+.shell-muted {
+  color: var(--shell-muted);
+}
+.shell-sub {
+  color: var(--shell-sub);
+}
+
+/*
+ * App console main: brighten page chrome on black.
+ * .wave-panel / .on-panel reset ink so card interiors stay unchanged.
+ */
+.app-shell-main .page-kicker {
+  color: var(--shell-muted);
+}
+.app-shell-main .page-title {
+  color: var(--shell-heading);
+}
+.app-shell-main .page-sub {
+  color: var(--shell-sub);
+}
+.app-shell-main .btn-ghost {
+  color: var(--shell-heading-2);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+.app-shell-main .btn-ghost:hover {
+  color: var(--shell-heading);
+  border-color: var(--shell-heading);
+}
+
+.wave-panel,
+.on-panel {
+  color: var(--ink);
+}
+.wave-panel .page-kicker,
+.on-panel .page-kicker {
+  color: var(--mute);
+}
+.wave-panel .page-title,
+.on-panel .page-title {
+  color: var(--ink);
+}
+.wave-panel .page-sub,
+.on-panel .page-sub {
+  color: var(--mute);
+}
+.wave-panel .shell-crumb,
+.on-panel .shell-crumb {
+  color: var(--accent);
+}
+.wave-panel .shell-heading,
+.on-panel .shell-heading {
+  color: var(--ink);
+}
+.wave-panel .shell-muted,
+.wave-panel .shell-sub,
+.on-panel .shell-muted,
+.on-panel .shell-sub {
+  color: var(--mute);
+}
+.wave-panel .btn-ghost,
+.on-panel .btn-ghost {
+  color: var(--ink);
+  border-color: var(--line);
+}
+.wave-panel .btn-ghost:hover,
+.on-panel .btn-ghost:hover {
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 /* Hide scrollbars globally (scroll still works) */

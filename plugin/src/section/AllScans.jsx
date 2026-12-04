@@ -85,7 +85,7 @@ const AllScans = () => {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
-        <p className="text-sm text-mute sm:ml-auto">{filtered.length} shown</p>
+        <p className="text-sm shell-muted sm:ml-auto">{filtered.length} shown</p>
       </div>
 
       <WavePanel className="rounded-[24px] overflow-hidden" variant="glow">
@@ -142,7 +142,7 @@ const AllScans = () => {
       {showConfirm && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
           <button className="absolute inset-0 bg-ink/40" onClick={() => setShowConfirm(false)} />
-          <div className="relative w-full max-w-md rounded-3xl bg-panel border border-line p-6 rise">
+          <div className="on-panel relative w-full max-w-md rounded-3xl bg-panel border border-line p-6 rise text-ink">
             <p className="font-display text-xl font-semibold">Archive every scan?</p>
             <p className="mt-2 text-sm text-mute">
               They move to Archive. You can restore them later.

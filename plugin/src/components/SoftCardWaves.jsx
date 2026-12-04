@@ -89,7 +89,7 @@ export function WavePanel({
 }) {
   return (
     <Tag
-      className={`relative overflow-hidden border border-line shadow-sm bg-panel ${className}`}
+      className={`wave-panel relative overflow-hidden border border-line shadow-sm bg-panel text-ink ${className}`}
       style={{ backgroundColor: "#ffffff", ...style }}
       {...rest}
     >

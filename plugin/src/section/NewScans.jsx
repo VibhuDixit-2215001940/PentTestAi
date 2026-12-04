@@ -187,9 +187,9 @@ function NewScans() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-mute">Loading templates…</p>
+        <p className="text-sm shell-muted">Loading templates…</p>
       ) : carouselItems.length === 0 ? (
-        <p className="text-mute text-sm">No templates available.</p>
+        <p className="shell-muted text-sm">No templates available.</p>
       ) : (
         <div className="space-y-5">
           <WavePanel
