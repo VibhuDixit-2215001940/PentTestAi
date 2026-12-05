@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
+import { HiOutlineEye } from "react-icons/hi2";
 import Logo from "../assets/PentestAI.svg";
 import GridScan from "../components/GridScan";
+import SoftCardWaves from "../components/SoftCardWaves";
 import "./Login.css";
 
-const DOOR_MS = 2350;
+const DOOR_MS = 3800;
 const DOOR_MS_REDUCED = 400;
 
 const Login = () => {
@@ -16,7 +18,7 @@ const Login = () => {
   const [opening, setOpening] = useState(false);
   const [RevealUI, setRevealUI] = useState(null);
   const animatingRef = useRef(false);
-  const { login } = useAuth();
+  const { login, loginDemo } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -29,21 +31,14 @@ const Login = () => {
     typeof window !== "undefined" &&
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const enterWithDoors = async (authFn) => {
     if (animatingRef.current || opening || loading) return;
-
-    if (!email || !password) {
-      toast.error("Email and password are required");
-      return;
-    }
 
     setLoading(true);
     try {
-      const response = await login(email, password);
+      const response = await authFn();
       toast.success(response.message || "Welcome back");
 
-      // Auth succeeded — load dashboard behind doors, then open (synced zoom + doors)
       animatingRef.current = true;
       setLoading(false);
 
@@ -52,7 +47,6 @@ const Login = () => {
         import("../section/Dashboard"),
       ]);
       setRevealUI({ AppShell, Dashboard });
-      // Next frame so the behind layer mounts at scale(1.18) before is-opening runs
       requestAnimationFrame(() => {
         requestAnimationFrame(() => setOpening(true));
       });
@@ -70,12 +64,25 @@ const Login = () => {
     }
   };
 
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!email || !password) {
+      toast.error("Email and password are required");
+      return;
+    }
+    await enterWithDoors(() => login(email, password));
+  };
+
+  const handleDemo = async () => {
+    await enterWithDoors(() => loginDemo());
+  };
+
   const Shell = RevealUI?.AppShell;
   const Dash = RevealUI?.Dashboard;
+  const busy = loading || opening;
 
   return (
     <div className={`login-stage${opening ? " is-opening" : ""}`}>
-      {/* Real dashboard behind doors — zooms out as doors open */}
       <div className="login-stage__behind" aria-hidden={!RevealUI}>
         {Shell && Dash ? (
           <div className="login-stage__reveal-scale">
@@ -87,7 +94,6 @@ const Login = () => {
       </div>
 
       <div className="login-doors">
-        {/* Left door — branding */}
         <section className="login-door login-door--left relative hidden lg:flex flex-col justify-between p-10 text-white overflow-hidden bg-[#152018]">
           <div className="absolute inset-0 z-0" aria-hidden="true">
             <GridScan
@@ -142,12 +148,12 @@ const Login = () => {
           <p className="relative z-10 text-xs text-white/40">PentestAI · private workspace</p>
         </section>
 
-        {/* Right door — sign-in form */}
-        <section className="login-door login-door--right flex items-center justify-center px-6 py-12 bg-[#fffcf7]">
+        <section className="login-door login-door--right relative flex items-center justify-center overflow-hidden px-6 py-12 bg-[#fffcf7]">
+          <SoftCardWaves variant="glow" />
           <form
             onSubmit={handleSubmit}
-            className="w-full max-w-md rise"
-            aria-busy={loading || opening}
+            className="relative z-10 w-full max-w-md rise"
+            aria-busy={busy}
           >
             <div className="lg:hidden flex items-center gap-2 mb-8">
               <img src={Logo} alt="PentestAI" className="h-9 w-9 rounded-[10px] object-contain" />
@@ -166,7 +172,7 @@ const Login = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
-                  disabled={loading || opening}
+                  disabled={busy}
                   autoComplete="email"
                 />
               </label>
@@ -178,12 +184,25 @@ const Login = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  disabled={loading || opening}
+                  disabled={busy}
                   autoComplete="current-password"
                 />
               </label>
-              <button className="btn btn-ink w-full mt-2" disabled={loading || opening}>
+              <button className="btn btn-ink w-full mt-2" disabled={busy}>
                 {opening ? "Entering…" : loading ? "Signing in…" : "Continue"}
+              </button>
+            </div>
+
+            <div className="mt-5 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={handleDemo}
+                disabled={busy}
+                title="Browse the workspace in read-only demo mode"
+                className="inline-flex items-center gap-2 rounded-full border border-line bg-white/80 px-3.5 py-2 text-xs font-semibold text-mute shadow-sm transition hover:border-accent/40 hover:text-ink disabled:opacity-50"
+              >
+                <HiOutlineEye className="h-4 w-4 text-accent" aria-hidden />
+                Try demo (read-only)
               </button>
             </div>
 

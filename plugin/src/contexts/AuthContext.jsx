@@ -62,6 +62,12 @@ export const AuthProvider = ({ children }) => {
     return response;
   };
 
+  const loginDemo = async () => {
+    const response = await postAPI('/auth/demo', {});
+    setToken(response.access_token);
+    return response;
+  };
+
   const register = async (name, email, password) => {
     return postAPI('/auth/signup', { name, email, password });
   };
@@ -73,6 +79,7 @@ export const AuthProvider = ({ children }) => {
         user,
         loading,
         login,
+        loginDemo,
         register,
         logout,
         isAuthenticated: !!token,

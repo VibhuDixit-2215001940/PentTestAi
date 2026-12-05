@@ -57,7 +57,7 @@ def install_service():
         shutil.copy2(agent_exe_source, agent_exe_dest)
 
         # Build command pointing directly to the PERMANENT EXE
-        create_cmd = f'sc create {service_name} binPath= "{agent_exe_dest}" start= auto DisplayName= "Security Astra Agent"'
+        create_cmd = f'sc create {service_name} binPath= "{agent_exe_dest}" start= auto DisplayName= "PentestAI Agent"'
         subprocess.run(create_cmd, shell=True, check=True)
         
         subprocess.run(f'sc start {service_name}', shell=True)

@@ -3,16 +3,23 @@ import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import { postAPI } from "../caller/axiosUrls";
 import { WavePanel } from "../components/SoftCardWaves";
+import { useAuth } from "../contexts/AuthContext";
+import { isReadOnlyUser } from "../utils/access";
 
 const HostDiscovery = () => {
   const [formData, setFormData] = useState({ scanName: "", description: "", target: "" });
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isReadOnlyUser(user)) {
+      toast.error("Demo / read-only access cannot launch scans");
+      return;
+    }
     if (!formData.scanName || !formData.target) {
       toast.error("Scan name and target are required");
       return;

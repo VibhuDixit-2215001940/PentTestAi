@@ -4,12 +4,15 @@ import { useNavigate } from "react-router-dom";
 import { isValidIp } from "../utils/validators";
 import { postAPI, getAPI } from "../caller/axiosUrls";
 import { WavePanel } from "../components/SoftCardWaves";
+import { useAuth } from "../contexts/AuthContext";
+import { isReadOnlyUser } from "../utils/access";
 
 const NetworkScan = () => {
   const [formData, setFormData] = useState({ scanName: "", description: "", target: "" });
   const [loading, setLoading] = useState(false);
   const [agentOnline, setAgentOnline] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   useEffect(() => {
     const check = async () => {
@@ -29,6 +32,10 @@ const NetworkScan = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isReadOnlyUser(user)) {
+      toast("Demo / read-only access cannot launch scans", { icon: "🔒" });
+      return;
+    }
     if (!formData.scanName || !formData.target) {
       toast("Scan name and target are required", { icon: "⚠️" });
       return;

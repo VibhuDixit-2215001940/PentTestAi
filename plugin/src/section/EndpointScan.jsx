@@ -3,12 +3,15 @@ import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import { postAPI, getAPI } from "../caller/axiosUrls";
 import { WavePanel } from "../components/SoftCardWaves";
+import { useAuth } from "../contexts/AuthContext";
+import { isReadOnlyUser } from "../utils/access";
 
 const EndpointScan = () => {
   const [formData, setFormData] = useState({ scanName: "", description: "" });
   const [loading, setLoading] = useState(false);
   const [agentOnline, setAgentOnline] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   useEffect(() => {
     const check = async () => {
@@ -28,6 +31,10 @@ const EndpointScan = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isReadOnlyUser(user)) {
+      toast("Demo / read-only access cannot launch scans", { icon: "🔒" });
+      return;
+    }
     if (!formData.scanName) {
       toast("Scan name is required", { icon: "⚠️" });
       return;

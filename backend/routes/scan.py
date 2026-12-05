@@ -133,6 +133,12 @@ async def create_webscan(
         if not user_id:
             raise HTTPException(status_code=401, detail="Unauthorized")
 
+        if (user_payload or {}).get("premium_key") == "demo":
+            raise HTTPException(
+                status_code=403,
+                detail="Demo access is read-only. Create a workspace to run scans.",
+            )
+
         uid = parse_uuid(user_id, "user id")
 
         if data.type == "Web Application" and not is_valid_url(data.target):

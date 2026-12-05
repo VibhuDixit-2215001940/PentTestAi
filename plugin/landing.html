@@ -36,40 +36,25 @@ body{
 .b{left:calc((var(--x) + 13)*var(--u));bottom:calc((var(--y) + 19)*var(--u))}
 .r{left:auto;right:calc((var(--x) + 19)*var(--u))}
 .sx{display:inline-block;transform-origin:left top;transform:scaleX(var(--sx,1))}
-.bg{position:absolute;left:-2px;top:-2px;
-  width:calc(100vw + 4px);height:calc(100vh + 4px);object-fit:cover;object-position:50% 50%;
-  z-index:0;transform:scale(1.002);background:#080810;
-  /* Keep orb bright/clear without a violet cast that flashes on load */
-  filter:brightness(0.88) contrast(1.18) saturate(0.72) hue-rotate(-18deg)
-    drop-shadow(0 0 40px rgba(123,196,154,0.12));
-  opacity:0;transition:opacity .45s ease}
-.bg.is-ready{opacity:1}
-@supports (height:100dvh){.bg{height:calc(100dvh + 4px)}}
+#landing-hero-bg,.landing-hero-bg__stage{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.landing-hero-bg__flux{position:absolute;inset:0;z-index:0}
+.landing-hero-bg__ball{
+  position:absolute;z-index:1;left:50%;top:48%;
+  width:min(54vmin,580px);height:min(54vmin,580px);
+  transform:translate(-50%,-50%);
+  pointer-events:none}
+.landing-hero-bg__ball .crystalized-ball{width:100%;height:100%}
 .tint{position:absolute;inset:0;z-index:1;pointer-events:none;
   background:
-    radial-gradient(ellipse 42% 44% at 58% 46%,
-      rgba(255,255,255,0.06) 0%,
-      rgba(123,196,154,0.05) 28%,
+    radial-gradient(ellipse 48% 46% at 50% 48%,
+      rgba(242,91,208,0.08) 0%,
       transparent 58%),
-    radial-gradient(ellipse 22% 18% at 46% 34%, rgba(255,255,255,0.14) 0%, transparent 70%),
-    radial-gradient(ellipse 18% 16% at 68% 32%, rgba(248,250,252,0.1) 0%, transparent 72%),
-    radial-gradient(ellipse 52% 50% at 58% 48%,
-      rgba(11,110,79,0.16) 0%,
-      rgba(8,16,12,0.1) 42%,
-      transparent 70%),
-    radial-gradient(ellipse 78% 72% at 55% 48%,
+    radial-gradient(ellipse 70% 64% at 50% 50%,
       transparent 0%,
-      transparent 38%,
-      rgba(8,8,16,0.4) 62%,
-      rgba(8,8,16,0.86) 100%),
-    linear-gradient(180deg, rgba(8,8,16,0.45) 0%, transparent 32%, transparent 58%, rgba(8,8,16,0.78) 100%)}
-.sphere-glow{position:absolute;z-index:1;pointer-events:none;
-  left:42%;top:28%;width:38%;height:52%;
-  background:
-    radial-gradient(ellipse 55% 50% at 50% 45%, rgba(255,255,255,0.1) 0%, transparent 55%),
-    radial-gradient(ellipse 70% 65% at 50% 50%, rgba(123,196,154,0.14) 0%, transparent 68%);
-  filter:blur(calc(18*var(--u)));
-  mix-blend-mode:screen;opacity:0.8}
+      transparent 36%,
+      rgba(8,8,16,0.42) 64%,
+      rgba(8,8,16,0.88) 100%),
+    linear-gradient(180deg, rgba(8,8,16,0.55) 0%, transparent 28%, transparent 62%, rgba(8,8,16,0.82) 100%)}
 .brand{display:flex;align-items:center;text-decoration:none;color:var(--ink);height:calc(39*var(--u))}
 .mark{width:calc(39*var(--u));height:calc(39*var(--u));display:block;flex:none;border-radius:calc(10*var(--u))}
 .brand b{font-size:calc(22*var(--u));font-weight:520;letter-spacing:-0.03em;line-height:1;
@@ -79,11 +64,11 @@ body{
   display:flex;align-items:center;justify-content:center;gap:calc(8*var(--u));
   width:auto;min-width:calc(360*var(--u));height:calc(82*var(--u));
   padding:0 calc(28*var(--u));
-  border-radius:999px;background:rgba(16,16,28,0.55);
-  border:calc(1*var(--u)) solid var(--border);
+  border-radius:999px;background:rgba(12,14,22,0.72);
+  border:calc(1*var(--u)) solid rgba(255,255,255,0.16);
   -webkit-backdrop-filter:blur(calc(40*var(--u)));backdrop-filter:blur(calc(40*var(--u)));
-  box-shadow:0 0 0 calc(1*var(--u)) rgba(123,196,154,0.06),
-    0 calc(8*var(--u)) calc(28*var(--u)) rgba(0,0,0,.35);z-index:2}
+  box-shadow:0 0 0 calc(1*var(--u)) rgba(123,196,154,0.08),
+    0 calc(8*var(--u)) calc(28*var(--u)) rgba(0,0,0,.45);z-index:2}
 .nav-item{display:inline-flex;align-items:center;justify-content:center;gap:calc(10*var(--u));
   height:calc(48*var(--u));padding:0 calc(14*var(--u));text-decoration:none;color:var(--ink);
   border-radius:999px;line-height:1}
@@ -126,14 +111,14 @@ h1,.techtext-landing{font-size:calc(98*var(--u));font-weight:360;letter-spacing:
 .tag{font-size:calc(24*var(--u));font-weight:470;letter-spacing:-0.03em;line-height:1;
   color:var(--ink-soft);white-space:nowrap}
 .panel{width:calc(320*var(--u));height:calc(271*var(--u));border-radius:calc(28*var(--u));
-  background:linear-gradient(145deg,rgba(16,22,18,0.78),rgba(12,16,14,0.52));
-  border:calc(1*var(--u)) solid var(--border);
-  -webkit-backdrop-filter:blur(calc(40*var(--u))) saturate(120%);
-  backdrop-filter:blur(calc(40*var(--u))) saturate(120%);
-  box-shadow:inset calc(1*var(--u)) calc(1*var(--u)) 0 rgba(255,255,255,.08),
-    inset calc(-1*var(--u)) calc(-1*var(--u)) 0 rgba(0,0,0,.25),
-    0 calc(18*var(--u)) calc(40*var(--u)) rgba(0,0,0,.4),
-    0 0 calc(40*var(--u)) rgba(11,110,79,0.1)}
+  background:linear-gradient(145deg,rgba(14,18,22,0.82),rgba(10,12,18,0.62));
+  border:calc(1*var(--u)) solid rgba(255,255,255,0.16);
+  -webkit-backdrop-filter:blur(calc(40*var(--u))) saturate(130%);
+  backdrop-filter:blur(calc(40*var(--u))) saturate(130%);
+  box-shadow:inset calc(1*var(--u)) calc(1*var(--u)) 0 rgba(255,255,255,.1),
+    inset calc(-1*var(--u)) calc(-1*var(--u)) 0 rgba(0,0,0,.3),
+    0 calc(18*var(--u)) calc(40*var(--u)) rgba(0,0,0,.5),
+    0 0 calc(36*var(--u)) rgba(11,110,79,0.12)}
 .panel>*{position:absolute}
 .p-title{left:calc(29*var(--u));top:calc(44.7*var(--u));font-size:calc(24*var(--u));
   font-weight:500;letter-spacing:-0.02em;line-height:1;color:var(--ink);white-space:nowrap}
@@ -162,12 +147,12 @@ h1,.techtext-landing{font-size:calc(98*var(--u));font-weight:360;letter-spacing:
     rgba(123,196,154,0.55) calc(50% - .85*var(--u)),rgba(123,196,154,0.55) calc(50% + .85*var(--u)),
     transparent calc(50% + .85*var(--u)))}
 .meet{width:calc(269*var(--u));height:calc(86*var(--u));border-radius:999px;display:block;
-  text-decoration:none;background:rgba(16,16,28,0.55);
-  border:calc(1*var(--u)) solid var(--border);
+  text-decoration:none;background:rgba(12,14,22,0.72);
+  border:calc(1*var(--u)) solid rgba(255,255,255,0.16);
   -webkit-backdrop-filter:blur(calc(40*var(--u)));backdrop-filter:blur(calc(40*var(--u)));
-  box-shadow:0 0 0 calc(1*var(--u)) rgba(123,196,154,0.08),
-    inset calc(1*var(--u)) calc(1*var(--u)) 0 rgba(255,255,255,.06),
-    0 calc(8*var(--u)) calc(22*var(--u)) rgba(0,0,0,.35)}
+  box-shadow:0 0 0 calc(1*var(--u)) rgba(123,196,154,0.1),
+    inset calc(1*var(--u)) calc(1*var(--u)) 0 rgba(255,255,255,.08),
+    0 calc(8*var(--u)) calc(22*var(--u)) rgba(0,0,0,.45)}
 .meet>*{position:absolute}
 .thumb{left:calc(12*var(--u));top:calc(11*var(--u));width:calc(64*var(--u));
   height:calc(64*var(--u));border-radius:50%;overflow:hidden;
@@ -202,7 +187,7 @@ a:focus-visible{outline:calc(2*var(--u)) solid #61dca3;outline-offset:calc(3*var
   :root{--u: min(100vw / 880, 100vh / 1220); --pad: 52}
   @supports (height:100dvh){:root{--u: min(100vw / 880, 100dvh / 1220)}}
   .card{inset:0;border-radius:0}
-  .bg{left:-2px;top:-2px}
+  .landing-hero-bg__ball{width:min(48vmin,420px);height:min(48vmin,420px);top:42%}
   .stack{display:flex;flex-direction:column;justify-content:space-between;
     position:absolute;inset:0;z-index:2;padding:calc(var(--pad)*var(--u))}
   .row,.hero-blk,.stats,.stat,.tagrow{display:flex}
@@ -328,11 +313,8 @@ a:focus-visible{outline:calc(2*var(--u)) solid #61dca3;outline-offset:calc(3*var
 <body>
 <div class="page">
   <div class="card">
-    <video class="bg" autoplay muted loop playsinline preload="auto" disablepictureinpicture
-      aria-hidden="true"
-      src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260912_105953_21ad8049-9088-4a00-bad3-aee6b5575a2b.mp4"></video>
-    <div class="sphere-glow" aria-hidden="true"></div>
-    <div class="tint"></div>
+    <div id="landing-hero-bg" aria-hidden="true"></div>
+    <div class="tint" aria-hidden="true"></div>
     <div class="stack">
       <div class="row">
         <a class="brand l t" style="--x:68;--y:47" href="/landing.html">
@@ -487,20 +469,7 @@ a:focus-visible{outline:calc(2*var(--u)) solid #61dca3;outline-offset:calc(3*var
   mq.addEventListener('change',()=>{if(mq.matches)close();});
 })();
 </script>
-<script>
-(()=>{
-  const v=document.querySelector('video.bg'); if(!v) return;
-  const q=matchMedia('(prefers-reduced-motion: reduce)');
-  const reveal=()=>v.classList.add('is-ready');
-  const sync=()=>{ if(q.matches){v.pause(); v.currentTime=0; reveal();} else v.play().then(reveal).catch(reveal); };
-  q.addEventListener('change',sync);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden) sync()});
-  v.addEventListener('loadeddata',reveal,{once:true});
-  v.addEventListener('canplay',sync); sync();
-  // Fallback so a stalled stream never leaves a blank hole forever
-  setTimeout(reveal,1800);
-})();
-</script>
+<script type="module" src="/src/landing-hero-bg.jsx"></script>
 <script type="module" src="/src/landing-techtext.jsx"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@ const shared = {
   guides: false,
   fontFamily: 'Inter, "Helvetica Neue", Helvetica, Arial, sans-serif',
   letterSpacing: -0.035,
-  accentColor: "#0a0a0a",
+  accentColor: "#E8D5FF",
   reach: 200,
   softness: 0.7,
   lineStyle: "dashed",

@@ -4,6 +4,7 @@ import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import Logo from "../assets/PentestAI.svg";
 import GridScan from "../components/GridScan";
+import SoftCardWaves from "../components/SoftCardWaves";
 import "./Login.css";
 
 const Register = () => {
@@ -90,9 +91,10 @@ const Register = () => {
           <p className="relative z-10 text-xs text-white/40">PentestAI · private workspace</p>
         </section>
 
-        {/* Right — create account form */}
-        <section className="login-door login-door--right flex items-center justify-center px-6 py-12 bg-[#fffcf7]">
-          <form onSubmit={handleSubmit} className="w-full max-w-md rise" aria-busy={loading}>
+        {/* Right — create account form + same SoftCardWaves as inner panels */}
+        <section className="login-door login-door--right relative flex items-center justify-center overflow-hidden px-6 py-12 bg-[#fffcf7]">
+          <SoftCardWaves variant="glow" />
+          <form onSubmit={handleSubmit} className="relative z-10 w-full max-w-md rise" aria-busy={loading}>
             <div className="lg:hidden flex items-center justify-between gap-3 mb-8">
               <div className="flex items-center gap-2">
                 <img src={Logo} alt="PentestAI" className="h-9 w-9 rounded-[10px] object-contain" />

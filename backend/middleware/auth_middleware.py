@@ -13,7 +13,11 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # Public endpoints that do not require authentication
         public_paths = [
             "/auth/signin", 
-            "/auth/signup", 
+            "/auth/signup",
+            "/auth/demo",
+            "/api/auth/signin",
+            "/api/auth/signup",
+            "/api/auth/demo", 
             "/", 
             "/health",
             "/openapi.json", 

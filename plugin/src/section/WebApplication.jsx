@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { isValidUrl } from "../utils/validators";
 import { postAPI } from "../caller/axiosUrls";
 import { WavePanel } from "../components/SoftCardWaves";
+import { useAuth } from "../contexts/AuthContext";
+import { isReadOnlyUser } from "../utils/access";
 
 const WebApplication = () => {
   const [formData, setFormData] = useState({
@@ -13,6 +15,7 @@ const WebApplication = () => {
   });
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -20,6 +23,10 @@ const WebApplication = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isReadOnlyUser(user)) {
+      toast("Demo / read-only access cannot launch scans", { icon: "🔒" });
+      return;
+    }
     if (!formData.scanName || !formData.target) {
       toast("Scan name and target are required", { icon: "⚠️" });
       return;

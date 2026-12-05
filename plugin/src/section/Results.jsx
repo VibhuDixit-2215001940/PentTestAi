@@ -118,8 +118,23 @@ const Results = () => {
     });
   }, [findings, searchQuery, severityFilter]);
 
-  const withReportLogo = (html) =>
-    String(html).replace(/src=["']PentestAI\.svg["']/gi, `src="${LogoMark}"`);
+  /** Swap legacy SecurityAstra assets/copy so PDF + preview are PentestAI-branded. */
+  const withReportLogo = (html) => {
+    let out = String(html || "");
+    // New templates use PentestAI.svg; old ones used Azure blob SecurityAstra logo.
+    out = out.replace(
+      /src=(["'])(?:PentestAI\.svg|https?:\/\/edutech\.blob\.core\.windows\.net\/site\/SecurityAstra[^"']*)\1/gi,
+      `src="${LogoMark}"`
+    );
+    // Drop legacy official stamp image (SecurityAstra asset).
+    out = out.replace(
+      /<img\b[^>]*edutech\.blob\.core\.windows\.net\/site\/stamp\.png[^>]*>/gi,
+      ""
+    );
+    out = out.replace(/Security\s*Astra/gi, "PentestAI");
+    out = out.replace(/https?:\/\/(?:www\.)?securityastra\.com\/?/gi, "#");
+    return out;
+  };
 
   const handleDownload = () => {
     if (!fullData?.report) {

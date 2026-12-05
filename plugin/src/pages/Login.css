@@ -33,7 +33,7 @@
 }
 
 .login-stage.is-opening .login-stage__reveal-scale {
-  animation: loginRevealZoom 2.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: loginRevealZoom 3.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes loginRevealZoom {
@@ -73,7 +73,7 @@
   backface-visibility: hidden;
   will-change: transform;
   /* Slower, smoother cinematic swing */
-  transition: transform 2.35s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 3.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .login-door--left {
@@ -111,8 +111,8 @@
     transform: rotateY(88deg) scale(0.98);
     opacity: 0.12;
     transition:
-      transform 2.35s cubic-bezier(0.16, 1, 0.3, 1),
-      opacity 2.35s cubic-bezier(0.16, 1, 0.3, 1);
+      transform 3.8s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 3.8s cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 

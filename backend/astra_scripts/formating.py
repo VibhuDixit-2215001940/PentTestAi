@@ -1512,7 +1512,7 @@ def format_executive_summary(scan, total_vuln, target):
     is_network = bool(active_hosts.strip())
 
     summary = (
-        "This executive summary, prepared by <strong>Security Astra</strong>, highlights the key observations from the security assessment of the target environment. "
+        "This executive summary, prepared by <strong>PentestAI</strong>, highlights the key observations from the security assessment of the target environment. "
         "The assessment focused on identifying existing vulnerabilities, configuration weaknesses, and exposed services that could affect the overall security posture. "
         "It also evaluated the presence of basic security mechanisms such as firewalls, secure headers, and asset visibility.<br><br>"
     )
@@ -1616,7 +1616,7 @@ def format_conclusion(scan, total_vuln):
     if isinstance(open_ports_net, str):
          num_open_ports += open_ports_net.lower().count("open")
 
-    conclusion = "The security assessment conducted by Security Astra has been successfully completed. "
+    conclusion = "The security assessment conducted by PentestAI has been successfully completed. "
 
     if total_vuln > 0:
         conclusion += (

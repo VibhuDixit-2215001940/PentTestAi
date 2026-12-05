@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import CircularCarousel from "../components/CircularCarousel.jsx";
 import { WavePanel } from "../components/SoftCardWaves";
+import { isDemoUser, isReadOnlyUser } from "../utils/access";
 
 const VARIANT = {
   network: { core: ["#A88CFF", "#5846B4"], glow: "rgba(124,92,255,0.35)" },
@@ -134,25 +135,28 @@ function NewScans() {
   const carouselItems = useMemo(
     () =>
       allItems.map((item) => {
-        const isPremiumLocked = !!(item.premium_feat && user?.premium_key === "trial");
+        const readOnly = isReadOnlyUser(user);
+        const isPremiumLocked = !!(item.premium_feat && readOnly);
         return {
           src: cardSrc(item.title, item.category, {
             comingSoon: !!item.coming_soon,
-            premium: isPremiumLocked && !item.coming_soon,
+            premium: (isPremiumLocked || readOnly) && !item.coming_soon,
           }),
           alt: item.title,
           title: item.title,
           subtitle: item.coming_soon
             ? "Coming soon"
-            : isPremiumLocked
-              ? "Premium"
-              : item.category || "",
+            : readOnly
+              ? "Read-only"
+              : isPremiumLocked
+                ? "Premium"
+                : item.category || "",
           coming_soon: item.coming_soon,
           premium_feat: item.premium_feat,
           raw: item,
         };
       }),
-    [allItems, user?.premium_key]
+    [allItems, user]
   );
 
   useEffect(() => {
@@ -165,12 +169,17 @@ function NewScans() {
       toast("This template is coming soon", { icon: "⏳" });
       return;
     }
-    if (item.premium_feat && user?.premium_key === "trial") {
-      toast("Premium template — upgrade to unlock", { icon: "🔒" });
+    if (isDemoUser(user) || isReadOnlyUser(user)) {
+      toast(
+        isDemoUser(user)
+          ? "Demo is read-only — create a workspace to run scans"
+          : "Read-only plan — upgrade to launch scans",
+        { icon: "🔒" }
+      );
       return;
     }
-    if (user?.premium_key === "trial" && item.title === "Network Scan") {
-      toast("Network Scan requires a premium plan", { icon: "🔒" });
+    if (item.premium_feat && user?.premium_key === "trial") {
+      toast("Premium template — upgrade to unlock", { icon: "🔒" });
       return;
     }
     navigate(`/panel/newscan/${item.title.toLowerCase().replace(/\s+/g, "")}`);
