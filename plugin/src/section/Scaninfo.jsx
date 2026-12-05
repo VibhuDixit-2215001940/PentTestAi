@@ -6,6 +6,7 @@ import { getAPI, postAPI } from "../caller/axiosUrls";
 import { formatDateAMPM } from "../utils/validators";
 import CrystalizedBall from "../components/CrystalizedBall";
 import { WavePanel } from "../components/SoftCardWaves";
+import { downloadWindowsAgent } from "../utils/downloadAgent";
 
 const resultId = (row) => row?.id || row?._id || row?.reference_id || "";
 
@@ -32,6 +33,22 @@ const Scaninfo = () => {
   const [fetchingScanHistory, setFetchingScanHistory] = useState(false);
   const [agentStatus, setAgentStatus] = useState({ is_online: false, agent_name: null });
   const [scanProgress, setScanProgress] = useState(0); // 0..1
+  const [downloadingAgent, setDownloadingAgent] = useState(false);
+
+  const needsAgent =
+    scanData.type === "Network Scan" || scanData.type === "Endpoint Scan";
+
+  const handleDownloadAgent = async () => {
+    setDownloadingAgent(true);
+    try {
+      const { filename } = await downloadWindowsAgent();
+      toast.success(`Downloaded ${filename}. Double-click and allow Administrator if prompted.`);
+    } catch (error) {
+      toast.error(error.message || "Download failed");
+    } finally {
+      setDownloadingAgent(false);
+    }
+  };
 
   // Soft progress while scanning (API has no % yet) — fills the ball with more dots
   useEffect(() => {
@@ -60,11 +77,12 @@ const Scaninfo = () => {
         setAgentStatus(res);
       } catch (e) {
         console.error(e);
+        setAgentStatus({ is_online: false, agent_name: null });
       }
     };
     if (scanData.type === "Network Scan" || scanData.type === "Endpoint Scan") {
       checkStatus();
-      statusInterval = setInterval(checkStatus, 10000);
+      statusInterval = setInterval(checkStatus, 5000);
     }
     return () => {
       if (statusInterval) clearInterval(statusInterval);
@@ -151,8 +169,8 @@ const Scaninfo = () => {
         sessionStorage.setItem("active_scan_scan_id", scanId);
         sessionStorage.setItem("active_scan_start_time", startTime);
         sessionStorage.setItem("active_scan_ref_id", newRefId);
-      } catch {
-        toast.error("No online agents found", { id: toastId });
+      } catch (error) {
+        toast.error(error?.message || "No online agents found", { id: toastId });
       }
       return;
     }
@@ -347,15 +365,28 @@ const Scaninfo = () => {
                   Kick off a new pass against this configuration.
                 </p>
               </div>
-              <div className="mt-6">
+              <div className="mt-6 flex flex-col gap-3">
+                {needsAgent && !agentStatus.is_online && (
+                  <div className="rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white/80">
+                    <p className="font-semibold text-white">Windows agent required</p>
+                    <p className="mt-1 text-white/65">
+                      Download the agent, double-click it, allow Administrator, then wait until status shows online.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-ghost mt-3 border-white/25 text-white hover:bg-white/10"
+                      onClick={handleDownloadAgent}
+                      disabled={downloadingAgent}
+                    >
+                      {downloadingAgent ? "Downloading…" : "Download Windows agent"}
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   className="btn btn-accent"
                   onClick={startScan}
-                  disabled={
-                    (scanData.type === "Network Scan" || scanData.type === "Endpoint Scan") &&
-                    !agentStatus.is_online
-                  }
+                  disabled={needsAgent && !agentStatus.is_online}
                 >
                   Start scan
                 </button>
@@ -387,6 +418,18 @@ const Scaninfo = () => {
                 const id = resultId(scan);
                 const done = scan.is_completed && !scan.has_error && !scan.is_failed;
                 const failed = scan.is_failed || scan.has_error;
+                const stalled =
+                  !done &&
+                  !failed &&
+                  needsAgent &&
+                  !agentStatus.is_online;
+                const statusLabel = failed
+                  ? "Failed"
+                  : done
+                    ? "Completed"
+                    : stalled
+                      ? "Agent offline"
+                      : "Running";
                 return (
                   <li
                     key={id}
@@ -401,14 +444,14 @@ const Scaninfo = () => {
                     <p>
                       <span
                         className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          failed
+                          failed || stalled
                             ? "bg-red-50 text-red-700"
                             : done
                               ? "bg-emerald-50 text-emerald-800"
                               : "bg-amber-50 text-amber-800"
                         }`}
                       >
-                        {failed ? "Failed" : done ? "Completed" : "Pending"}
+                        {statusLabel}
                       </span>
                     </p>
                     <div className="text-right">
@@ -421,7 +464,9 @@ const Scaninfo = () => {
                           View result
                         </button>
                       ) : (
-                        <span className="text-sm text-mute">{failed ? "N/A" : "Waiting"}</span>
+                        <span className="text-sm text-mute">
+                          {failed ? "N/A" : stalled ? "Restart agent" : "Waiting"}
+                        </span>
                       )}
                     </div>
                   </li>

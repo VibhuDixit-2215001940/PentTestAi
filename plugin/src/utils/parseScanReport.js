@@ -183,7 +183,7 @@ function parseAssets(doc) {
 }
 
 function parseFindingsFromReport(doc) {
-  return Array.from(doc.querySelectorAll("h3"))
+  const cveFindings = Array.from(doc.querySelectorAll("h3"))
     .filter((h) => /^CVE-\d{4}-\d+/i.test(clean(h.textContent)))
     .map((h) => {
       const title = clean(h.textContent);
@@ -212,6 +212,178 @@ function parseFindingsFromReport(doc) {
         url: "",
       };
     });
+
+  // Endpoint / device reports: Finding Details table emitted by Device_generate_report
+  const endpointRows = Array.from(doc.querySelectorAll("table.endpoint-findings tbody tr, table.endpoint-findings tr")).filter(
+    (tr) => tr.querySelectorAll("td").length >= 2
+  );
+  const endpointFindings = endpointRows.map((tr) => {
+    const tds = tr.querySelectorAll("td");
+    const severity = clean(tds[0]?.textContent) || "Info";
+    const blob = clean(tds[1]?.textContent);
+    const remedMatch = blob.match(/Remediation:\s*(.+)$/i);
+    const remediation = remedMatch ? clean(remedMatch[1]) : "";
+    const withoutRemed = remedMatch ? clean(blob.slice(0, remedMatch.index)) : blob;
+    // First line-ish chunk is title; remainder description
+    const parts = withoutRemed.split(/(?<=\.)\s+/);
+    const name = clean(parts[0] || withoutRemed).replace(/\.$/, "") || "Finding";
+    const description = clean(parts.slice(1).join(" ")) || withoutRemed;
+    return {
+      name: name.length > 90 ? name.slice(0, 87) + "…" : name,
+      severity,
+      description: description === name ? "" : description,
+      remediation,
+      impact: "",
+      evidence: "",
+      url: "",
+    };
+  });
+
+  return cveFindings.length ? cveFindings : endpointFindings;
+}
+
+function parseDeviceSections(lines = []) {
+  const sections = {};
+  let curNum = null;
+  let curLines = [];
+  const pat = /^===\s*(\d+)\.\s*(.+?)\s*===/;
+  for (const raw of lines) {
+    const line = String(raw || "").trim();
+    const m = line.match(pat);
+    if (m) {
+      if (curNum != null) sections[curNum] = { lines: curLines };
+      curNum = Number(m[1]);
+      curLines = [];
+    } else if (curNum != null) {
+      curLines.push(line);
+    }
+  }
+  if (curNum != null) sections[curNum] = { lines: curLines };
+  return sections;
+}
+
+function deviceGet(lines, pattern, fallback = "") {
+  const re = new RegExp(pattern, "i");
+  for (const l of lines || []) {
+    const m = String(l).match(re);
+    if (m) return clean(m[1]);
+  }
+  return fallback;
+}
+
+/** Mirror backend collect_device_findings() so existing endpoint results show details. */
+export function extractDeviceFindings(rawVulns) {
+  if (!rawVulns || typeof rawVulns !== "object" || Array.isArray(rawVulns)) return [];
+  const deviceLines = rawVulns["Device Scan"];
+  if (!deviceLines) return [];
+  const lines = Array.isArray(deviceLines) ? deviceLines : String(deviceLines).split(/\r?\n/);
+  const sections = parseDeviceSections(lines);
+  const findings = [];
+  const add = (severity, name, description, remediation = "") => {
+    findings.push({ name, severity, description, remediation, impact: "", evidence: "", url: "" });
+  };
+
+  const malware = rawVulns["Malware Scan"];
+  const malwareLines = Array.isArray(malware) ? malware : String(malware || "").split(/\r?\n/);
+  const unsafe = [];
+  for (const l of malwareLines) {
+    const parts = String(l).split("|").map((p) => p.trim());
+    if (parts.length >= 3 && parts[2].toLowerCase() !== "safe") unsafe.push(parts[0]);
+  }
+  if (unsafe.length) {
+    add("High", "Endpoint Malware Scan", `${unsafe.length} unsafe file(s) detected: ${unsafe.join(", ")}`, "Quarantine or remove the flagged files and re-run a full antivirus scan.");
+  }
+
+  const s1 = sections[1]?.lines || [];
+  const timeStatus = deviceGet(s1, String.raw`Status\s*:\s*(.+)`);
+  if (timeStatus && timeStatus.toUpperCase() !== "OK") {
+    add("Medium", "System Time Validation", `Status is '${timeStatus}' (expected OK).`, "Sync the system clock with a trusted NTP source and investigate unexpected time drift.");
+  }
+
+  const s2 = sections[2]?.lines || [];
+  const serviceNames = s2.filter((l) => /^name:/i.test(l)).map((l) => deviceGet([l], String.raw`Name\s*:\s*(.+)`)).filter(Boolean);
+  if (s2.length) {
+    const preview = serviceNames.slice(0, 8).join(", ");
+    const more = serviceNames.length > 8 ? ` (+${serviceNames.length - 8} more)` : "";
+    add(
+      "Medium",
+      "Suspicious Auto-Start Services",
+      `${serviceNames.length || s2.length} auto-start service(s) flagged${preview ? `: ${preview}${more}.` : "."}`,
+      "Review each auto-start service, disable unused ones, and verify publisher/path integrity."
+    );
+  }
+
+  const s8 = sections[8]?.lines || [];
+  if (deviceGet(s8, String.raw`IsTamperProtected\s*:\s*(.+)`).toLowerCase() === "false") {
+    add("Medium", "Microsoft Defender Tamper Protection", "Tamper Protection is disabled.", "Enable Tamper Protection in Windows Security → Virus & threat protection settings.");
+  }
+
+  const s11 = sections[11]?.lines || [];
+  if (deviceGet(s11, String.raw`RealTimeProtectionEnabled\s*:\s*(.+)`).toLowerCase() === "false") {
+    add("Medium", "Defender / Antivirus", "Real-Time Protection is disabled.", "Enable real-time protection and confirm antivirus signatures are up to date.");
+  }
+
+  const s12 = sections[12]?.lines || [];
+  const edrProc = deviceGet(s12, String.raw`EDR_Processes\s*:\s*(.+)`);
+  const msKeywords = ["microsoftwindows", "windows", "windefend", "sense", "mdcoresvc", "mddlpsvc"];
+  if (edrProc && !["none", "not present", "n/a", ""].includes(edrProc.toLowerCase())) {
+    const third = edrProc.split(",").map((p) => p.trim()).filter((p) => p && !msKeywords.some((k) => p.toLowerCase().includes(k)));
+    if (third.length) {
+      add("Low", "Outside EDR / XDR", `Third-party agent(s) present: ${third.join(", ")}`, "Confirm these agents are approved security tools; remove unknown EDR processes.");
+    }
+  }
+
+  const s5 = sections[5]?.lines || [];
+  const boot = deviceGet(s5, String.raw`BootMode\s*:\s*(.+)`);
+  if (/legacy|bios/i.test(boot)) {
+    add("Low", "Boot Mode & Secure Boot", `Legacy BIOS detected ('${boot}'). UEFI with Secure Boot is recommended.`, "Migrate the disk to GPT/UEFI and enable Secure Boot in firmware settings.");
+  }
+
+  const s10 = sections[10]?.lines || [];
+  if (/mbr/i.test(deviceGet(s10, String.raw`PartitionStyle\s*:\s*(.+)`))) {
+    add("Low", "Disk Partition Style", "MBR partition detected. GPT is recommended.", "Convert the system disk to GPT when hardware and recovery options allow.");
+  }
+
+  const s13 = sections[13]?.lines || [];
+  const kbs = s13.map((l) => (String(l).match(/KB\d+/i) || [])[0]).filter(Boolean);
+  if (!kbs.includes("KB5072033")) {
+    add("Low", "Installed Hotfixes", "Latest recommended hotfix KB5072033 is not installed.", "Install Windows Update package KB5072033 (or the current cumulative update) and reboot.");
+  }
+
+  const s17 = sections[17]?.lines || [];
+  let lic = "Unknown";
+  for (const l of s17) {
+    const m = String(l).match(/^Windows.*?\s{2,}(\d+)/);
+    if (m) {
+      lic = m[1];
+      break;
+    }
+  }
+  if (lic !== "1") {
+    add("Low", "Windows License Status", `Unlicensed or non-standard activation (status code: ${lic}).`, "Activate Windows with a valid license and verify licensing health with `slmgr /dlv`.");
+  }
+
+  const s7 = sections[7]?.lines || [];
+  const kernel = s7.find((l) => /^\d+\.\d+/.test(l)) || "";
+  if (kernel) {
+    const parts = kernel.split(".").map((n) => Number(n));
+    const minK = [10, 0, 26100, 6899];
+    let older = false;
+    for (let i = 0; i < Math.max(parts.length, minK.length); i++) {
+      const a = parts[i] || 0;
+      const b = minK[i] || 0;
+      if (a < b) {
+        older = true;
+        break;
+      }
+      if (a > b) break;
+    }
+    if (older) {
+      add("Low", "Kernel Version", `${kernel} is below recommended minimum 10.0.26100.6899.`, "Install the latest Windows cumulative updates to raise the kernel build.");
+    }
+  }
+
+  return findings;
 }
 
 function parseWaf(doc, reportText) {
@@ -312,6 +484,12 @@ export function normalizeApiFindings(raw) {
         evidence: v.evidence || v.proof || "",
         url: v.url || v.endpoint || v.affected_url || "",
       }));
+  }
+  // Endpoint agent payload: { "Device Scan": [...lines], ... }
+  if (raw && typeof raw === "object") {
+    const deviceFindings = extractDeviceFindings(raw);
+    if (deviceFindings.length) return deviceFindings;
+    if (Array.isArray(raw.findings)) return normalizeApiFindings(raw.findings);
   }
   return [];
 }

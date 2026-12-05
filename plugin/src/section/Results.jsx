@@ -458,8 +458,8 @@ const Results = () => {
             <h2 className="font-display text-lg font-semibold shell-heading">Vulnerability findings</h2>
             <p className="text-sm shell-muted">
               {findings.length
-                ? `${filteredFindings.length} shown · expand a card for evidence and remediation`
-                : "No CVE findings were recorded for this assessment"}
+                ? `${filteredFindings.length} shown · expand a card for details and remediation`
+                : "No detailed findings were recorded for this assessment"}
             </p>
           </div>
           {findings.length > 0 && (
@@ -489,9 +489,9 @@ const Results = () => {
           {findings.length === 0 ? (
             <div className="p-8 text-center">
               <HiShieldCheck className="mx-auto h-8 w-8 text-emerald-600" />
-              <p className="mt-3 font-display font-semibold text-ink">No vulnerabilities listed</p>
+              <p className="mt-3 font-display font-semibold text-ink">No findings listed</p>
               <p className="mt-1 text-sm text-mute">
-                The generated report did not include CVE findings for this target.
+                The generated report did not include detailed findings for this target.
               </p>
             </div>
           ) : filteredFindings.length === 0 ? (

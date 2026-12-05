@@ -16,8 +16,8 @@ static_dir = os.path.join(base_dir, "static")
 agent_api_url = f"{config.BACKEND_URL}/api/agent"
 agent_version = config.LATEST_AGENT_VERSION
 
-print(f"🚀 Preparing Astra Agent Build...")
-print(f"🔗 Target Backend: {agent_api_url}")
+print(f"Preparing PentestAI Agent Build...")
+print(f"Target Backend: {agent_api_url}")
 
 # --- Temporary Source Injection ---
 original_content = None
@@ -46,13 +46,18 @@ try:
         agent_script,
         '--onefile',
         '--noconsole',
-        '--name=AstraAgent',
+        '--name=PentestAI-Agent',
         f'--add-data={astra_scripts_dir};astra_scripts',
         '--hidden-import=requests',
         '--hidden-import=urllib3',
         '--hidden-import=html',
         '--hidden-import=jinja2',
+        '--hidden-import=tldextract',
+        '--hidden-import=filelock',
+        '--hidden-import=idna',
+        '--hidden-import=requests_file',
         '--collect-all=requests',
+        '--collect-all=tldextract',
         '--clean',
         '--log-level=WARN',
         '--exclude-module=PyQt5',
@@ -78,14 +83,20 @@ finally:
             f.write(original_content)
 
 # --- Move Artifact ---
-dist_path = os.path.join(base_dir, "dist", "AstraAgent.exe")
+dist_path = os.path.join(base_dir, "dist", "PentestAI-Agent.exe")
 os.makedirs(static_dir, exist_ok=True)
 
 if os.path.exists(dist_path):
-    dest = os.path.join(static_dir, "AstraAgent.exe")
+    dest = os.path.join(static_dir, "PentestAI-Agent.exe")
+    # Keep legacy filename as a copy so older download routes still work.
+    legacy_dest = os.path.join(static_dir, "AstraAgent.exe")
     if os.path.exists(dest):
         os.remove(dest)
     shutil.move(dist_path, dest)
-    print(f"✅ Success! Build moved to: {dest}")
+    try:
+        shutil.copy2(dest, legacy_dest)
+    except Exception:
+        pass
+    print(f"Success! Build moved to: {dest}")
 else:
-    print("❌ Build failed. Check PyInstaller output.")
+    print("Build failed. Check PyInstaller output.")

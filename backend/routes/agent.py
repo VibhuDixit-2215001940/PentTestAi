@@ -55,25 +55,51 @@ async def download_agent_automatic(request: Request, db: AsyncSession = Depends(
         raise HTTPException(status_code=404, detail="User not found")
 
     client_ip = get_client_ip(request)
+    # Invalidate prior unused passes for this user so online-status never
+    # hits MultipleResultsFound on (user_id, ip) duplicates.
+    prior = await db.execute(
+        select(DownloadToken).where(
+            DownloadToken.user_id == user.id,
+            DownloadToken.is_used == False,
+        )
+    )
+    for old in prior.scalars().all():
+        old.is_used = True
+
     token_record = DownloadToken(user_id=user.id, ip_address=client_ip)
     db.add(token_record)
     await db.commit()
+    await db.refresh(token_record)
 
-    build_name = "AstraAgent.exe"
+    build_name = "PentestAI-Agent.exe"
     file_path = os.path.join(config.STATIC_DIR, build_name)
 
     if not os.path.exists(file_path):
-        alt_path = os.path.join(os.getcwd(), "static", build_name)
-        if os.path.exists(alt_path):
-            file_path = alt_path
+        # Fall back to legacy build artifact name if present.
+        for candidate in (build_name, "AstraAgent.exe"):
+            alt_path = os.path.join(os.getcwd(), "static", candidate)
+            packaged = os.path.join(config.STATIC_DIR, candidate)
+            if os.path.exists(packaged):
+                file_path = packaged
+                break
+            if os.path.exists(alt_path):
+                file_path = alt_path
+                break
         else:
-            raise HTTPException(status_code=404, detail="Agent executable not found on server")
+            raise HTTPException(
+                status_code=404,
+                detail="Agent executable not found on server. Build PentestAI-Agent.exe into backend/static first.",
+            )
 
-    safe_filename = "AstraAgent.exe"
+    # Stamp activation code into download name so double-click registration
+    # can bind the agent to this user even when public IP differs (NAT/VPN).
+    code = (token_record.code or secrets.token_hex(4)).strip()
+    safe_filename = f"PentestAI-Agent_{code}.exe"
     headers = {
         "Content-Disposition": f'attachment; filename="{safe_filename}"',
         "Content-Type": "application/octet-stream",
         "Cache-Control": "no-cache",
+        "X-Agent-Activation-Code": code,
     }
 
     with open(file_path, "rb") as f:
@@ -215,6 +241,12 @@ async def register_agent(request: Request, data: AgentRegister, db: AsyncSession
     existing = result.scalar_one_or_none()
 
     if existing:
+        # Re-launch must flip the agent online immediately — otherwise the
+        # portal can still see a stale offline row until the first heartbeat.
+        existing.status = "online"
+        existing.last_seen = get_ist_time()
+        existing.os = data.os or existing.os
+        existing.version = data.version or existing.version
         await db.commit()
         return {
             "agent_id": str(existing.id),
@@ -285,62 +317,34 @@ async def get_online_status(request: Request, db: AsyncSession = Depends(get_db)
         return {"is_online": False, "agent_name": None}
 
     user_id = parse_uuid(user_payload.get("sub"), "user id")
-    threshold_idle = get_ist_time() - datetime.timedelta(minutes=2)
-    threshold_busy = get_ist_time() - datetime.timedelta(minutes=10)
+    # Keep in sync with /assign-task so the UI never shows "online" for an
+    # agent that assign-task would reject (or the reverse).
+    threshold = get_ist_time() - datetime.timedelta(minutes=5)
 
     result = await db.execute(
         select(Agent).where(
             Agent.user_id == user_id,
-            Agent.status == "online",
-            Agent.last_seen > threshold_busy,
+            Agent.last_seen > threshold,
         )
     )
     agents = list(result.scalars().all())
-    agent = max(agents, key=lambda a: a.last_seen) if agents else None
+    # Prefer explicitly online agents; fall back to any recently heartbeating one.
+    online_agents = [a for a in agents if (a.status or "").lower() == "online"]
+    pool = online_agents or agents
+    agent = max(pool, key=lambda a: a.last_seen) if pool else None
 
     if agent:
-        task_result = await db.execute(
-            select(ScanTask).where(
-                ScanTask.agent_id == agent.id,
-                ScanTask.status == "running",
-            )
+        is_outdated = bool(
+            agent.version and agent.version != config.LATEST_AGENT_VERSION
         )
-        active_task = task_result.scalar_one_or_none()
-
-        is_online = True
-        if not active_task:
-            if agent.last_seen < threshold_idle:
-                is_online = False
-
-        if is_online:
-            is_outdated = False
-            if agent.version and agent.version != config.LATEST_AGENT_VERSION:
-                is_outdated = True
-
-            return {
-                "is_online": True,
-                "agent_name": agent.hostname,
-                "agent_id": str(agent.id),
-                "version": agent.version,
-                "is_outdated": is_outdated,
-                "latest_version": config.LATEST_AGENT_VERSION,
-            }
-
-    user = await db.get(User, user_id)
-    if user:
-        client_ip = get_client_ip(request)
-        token_result = await db.execute(
-            select(DownloadToken).where(
-                DownloadToken.user_id == user.id,
-                DownloadToken.ip_address == client_ip,
-                DownloadToken.is_used == False,
-                DownloadToken.expires_at > get_ist_time(),
-            )
-        )
-        existing_token = token_result.scalar_one_or_none()
-        if not existing_token:
-            db.add(DownloadToken(user_id=user.id, ip_address=client_ip))
-            await db.commit()
+        return {
+            "is_online": True,
+            "agent_name": agent.hostname,
+            "agent_id": str(agent.id),
+            "version": agent.version,
+            "is_outdated": is_outdated,
+            "latest_version": config.LATEST_AGENT_VERSION,
+        }
 
     return {"is_online": False, "agent_name": None}
 
@@ -360,15 +364,25 @@ async def assign_task(
     result = await db.execute(
         select(Agent).where(
             Agent.user_id == user_id,
-            Agent.status == "online",
             Agent.last_seen > threshold,
         )
     )
-    active_agents = list(result.scalars().all())
-    active_agent = max(active_agents, key=lambda a: a.last_seen) if active_agents else None
+    recent_agents = list(result.scalars().all())
+    online_agents = [a for a in recent_agents if (a.status or "").lower() == "online"]
+    pool = online_agents or recent_agents
+    active_agent = max(pool, key=lambda a: a.last_seen) if pool else None
 
     if not active_agent:
+        logging.warning(
+            "assign-task: no agent for user=%s within 5m (recent=%s)",
+            user_id,
+            len(recent_agents),
+        )
         raise HTTPException(status_code=404, detail="No online agents found for your account.")
+
+    # Ensure status reflects that we are about to use this agent.
+    active_agent.status = "online"
+    active_agent.last_seen = get_ist_time()
 
     scan = await db.get(Scan, parse_uuid(data.scan_id, "scan id"))
     if not scan:
@@ -376,6 +390,32 @@ async def assign_task(
 
     if scan.user_id != user_id:
         raise HTTPException(status_code=403, detail="Forbidden: Scan does not belong to you.")
+
+    # Supersede any leftover incomplete runs so refresh never hits MultipleResultsFound
+    # and the agent does not keep two "running" tasks for the same scan.
+    now = get_ist_time()
+    stale_tasks = await db.execute(
+        select(ScanTask).where(
+            ScanTask.scan_id == scan.id,
+            ScanTask.status.in_(("pending", "running")),
+        )
+    )
+    for old_task in stale_tasks.scalars().all():
+        old_task.status = "failed"
+        old_task.completed_at = now
+
+    stale_results = await db.execute(
+        select(ScanResult).where(
+            ScanResult.scan_id == scan.id,
+            ScanResult.is_completed == False,
+        )
+    )
+    for old_result in stale_results.scalars().all():
+        old_result.is_completed = True
+        old_result.is_failed = True
+        old_result.has_error = True
+        old_result.error_message = old_result.error_message or "Superseded by a new scan start."
+        old_result.end_time = now
 
     task = ScanTask(
         agent_id=active_agent.id,
@@ -398,7 +438,7 @@ async def assign_task(
         is_completed=False,
         is_failed=False,
         has_error=False,
-        start_time=get_ist_time(),
+        start_time=now,
     )
     db.add(new_result)
     await db.commit()

@@ -6,13 +6,19 @@ import ipaddress
 import functools
 
 # --- Constants & Early Config ---
-CURRENT_VERSION = "1.2.4" # BUILD_INJECT_VERSION
+CURRENT_VERSION = "1.2.6" # BUILD_INJECT_VERSION
 DEFAULT_BACKEND_URL = "http://BA_PLACEHOLDER_URL/api/agent" # BUILD_INJECT_URL
 CREATE_NO_WINDOW = 0x08000000 # Windows flag to hide CMD/PowerShell windows
+AGENT_PRODUCT_NAME = "PentestAI Agent"
+AGENT_EXE_NAME = "PentestAI-Agent.exe"
+AGENT_TASK_NAME = "PentestAIAgentTask"
+LEGACY_TASK_NAME = "AstraAgentTask"
+# Process names we may need to replace on start (current + legacy builds).
+AGENT_PROCESS_NAMES = ("PentestAI-Agent", "AstraAgent")
 
 # --- Early Debugging (Always active, writes to local temp if needed) ---
-DEBUG_LOG_PATH = os.path.join(os.environ.get('TEMP', os.getcwd()), "AstraAgent_Debug.log")
-BOOTSTRAP_LOG = os.path.join(os.environ.get('ProgramData', 'C:\\ProgramData'), 'AstraAgent', 'bootstrap.log')
+DEBUG_LOG_PATH = os.path.join(os.environ.get('TEMP', os.getcwd()), "PentestAI-Agent_Debug.log")
+BOOTSTRAP_LOG = os.path.join(os.environ.get('ProgramData', 'C:\\ProgramData'), 'PentestAI-Agent', 'bootstrap.log')
 
 def debug_log(msg):
     try:
@@ -39,8 +45,8 @@ def early_crash_handler(e):
             debug_log(f"FATAL EARLY CRASH (TASK MODE): {e}\n{traceback.format_exc()}")
             return
 
-        error_info = f"Astra Agent Early Crash:\n\n{str(e)}\n\n{traceback.format_exc()}"
-        ctypes.windll.user32.MessageBoxW(0, error_info, "Astra Agent Fatal Error", 0x10)
+        error_info = f"{AGENT_PRODUCT_NAME} Early Crash:\n\n{str(e)}\n\n{traceback.format_exc()}"
+        ctypes.windll.user32.MessageBoxW(0, error_info, f"{AGENT_PRODUCT_NAME} Fatal Error", 0x10)
     except:
         pass
     sys.exit(1)
@@ -49,7 +55,12 @@ try:
     import uuid
     import requests
     import logging
-    import msvcrt 
+    import msvcrt
+    # Keep bundled for frozen builds (web scans); endpoint path does not need it at import.
+    try:
+        import tldextract  # noqa: F401
+    except ImportError:
+        pass 
 
     # Note: Stream redirection moved to finalize_paths() for better early debugging
 
@@ -64,10 +75,11 @@ try:
         base_path = bundle_dir
 
     # --- Paths Configuration ---
-    APPDATA_DIR = os.path.join(os.environ.get('ProgramData', 'C:\\ProgramData'), 'AstraAgent')
-    IDENTITY_FILE = os.path.join(APPDATA_DIR, 'astra_agent.json')
-    LOG_FILE = os.path.join(APPDATA_DIR, 'astra_agent.log')
-    LOCK_FILE = os.path.join(APPDATA_DIR, 'astra_agent.lock')
+    APPDATA_DIR = os.path.join(os.environ.get('ProgramData', 'C:\\ProgramData'), 'PentestAI-Agent')
+    LEGACY_APPDATA_DIR = os.path.join(os.environ.get('ProgramData', 'C:\\ProgramData'), 'AstraAgent')
+    IDENTITY_FILE = os.path.join(APPDATA_DIR, 'agent.json')
+    LOG_FILE = os.path.join(APPDATA_DIR, 'agent.log')
+    LOCK_FILE = os.path.join(APPDATA_DIR, 'agent.lock')
 
     def finalize_paths():
         """Ensures directories exist and sets up environment."""
@@ -77,15 +89,27 @@ try:
                 os.makedirs(APPDATA_DIR, exist_ok=True)
                 debug_log(f"Created APPDATA_DIR: {APPDATA_DIR}")
         except Exception as e:
-            fallback = os.path.join(os.environ.get('LOCALAPPDATA', os.getcwd()), 'AstraAgentData')
+            fallback = os.path.join(os.environ.get('LOCALAPPDATA', os.getcwd()), 'PentestAI-AgentData')
             APPDATA_DIR = fallback
             os.makedirs(APPDATA_DIR, exist_ok=True)
             debug_log(f"Using fallback APPDATA_DIR: {APPDATA_DIR} (due to {e})")
-        
-        IDENTITY_FILE = os.path.join(APPDATA_DIR, 'astra_agent.json')
-        LOG_FILE = os.path.join(APPDATA_DIR, 'astra_agent.log')
-        LOCK_FILE = os.path.join(APPDATA_DIR, 'astra_agent.lock')
-        
+
+        IDENTITY_FILE = os.path.join(APPDATA_DIR, 'agent.json')
+        LOG_FILE = os.path.join(APPDATA_DIR, 'agent.log')
+        LOCK_FILE = os.path.join(APPDATA_DIR, 'agent.lock')
+
+        # One-time migrate identity from legacy ProgramData folder if needed.
+        try:
+            if not os.path.exists(IDENTITY_FILE):
+                for legacy_name in ("agent.json", "astra_agent.json"):
+                    legacy_id = os.path.join(LEGACY_APPDATA_DIR, legacy_name)
+                    if os.path.exists(legacy_id):
+                        shutil.copy2(legacy_id, IDENTITY_FILE)
+                        debug_log(f"Migrated identity from {legacy_id}")
+                        break
+        except Exception as e:
+            debug_log(f"Identity migration skipped: {e}")
+
         logging.debug(f"Paths finalized: ID={IDENTITY_FILE}, LOG={LOG_FILE}")
 
         try:
@@ -193,6 +217,16 @@ def discover_backend_url():
 import threading
 _lock_fd = None
 
+def _activation_code_from_exe_name():
+    """Read activation code stamped as PentestAI-Agent_<hex>.exe."""
+    try:
+        exe_name = os.path.basename(sys.executable if getattr(sys, "frozen", False) else __file__)
+    except Exception:
+        return None
+    match = re.search(r"PentestAI-Agent_([a-fA-F0-9]{6,16})\.exe$", exe_name, re.I)
+    return match.group(1) if match else None
+
+
 def is_admin():
     try:
         return ctypes.windll.shell32.IsUserAnAdmin()
@@ -218,8 +252,108 @@ def run_as_admin():
         msg = f"Failed to escalate privileges: {e}\n\nPlease try right-clicking and 'Run as Administrator'."
         debug_log(msg)
         if "--task" not in sys.argv:
-            ctypes.windll.user32.MessageBoxW(0, msg, "Astra Agent Escalation Error", 0x10)
+            ctypes.windll.user32.MessageBoxW(0, msg, f"{AGENT_PRODUCT_NAME} Escalation Error", 0x10)
         sys.exit(1)
+
+
+def _clear_agent_lock_files():
+    """Drop singleton locks so a fresh instance can start after killing peers."""
+    candidates = []
+    try:
+        candidates.append(LOCK_FILE)
+    except Exception:
+        pass
+    program_data = os.environ.get("ProgramData", r"C:\ProgramData")
+    candidates.extend(
+        [
+            os.path.join(program_data, "PentestAI-Agent", "agent.lock"),
+            os.path.join(program_data, "AstraAgent", "astra_agent.lock"),
+            os.path.join(program_data, "AstraAgent", "agent.lock"),
+        ]
+    )
+    for path in candidates:
+        try:
+            if path and os.path.exists(path):
+                os.remove(path)
+                debug_log(f"Removed lock file: {path}")
+        except Exception as e:
+            debug_log(f"Could not remove lock {path}: {e}")
+
+
+def stop_other_agent_instances(reason="startup"):
+    """
+    On every agent start: if another agent (current or legacy) is already
+    running, stop its scheduled task and kill those processes so only this
+    install continues. Never kills our own PID.
+    """
+    if platform.system() != "Windows":
+        return 0
+
+    my_pid = os.getpid()
+    killed = 0
+    try:
+        logging.info(f"Checking for other running agents ({reason})...")
+    except Exception:
+        debug_log(f"Checking for other running agents ({reason})...")
+
+    # 1) Stop scheduled tasks that would respawn old agents.
+    for tn in (AGENT_TASK_NAME, LEGACY_TASK_NAME):
+        try:
+            check = subprocess.run(
+                ["schtasks", "/query", "/tn", tn],
+                capture_output=True,
+                text=True,
+                creationflags=CREATE_NO_WINDOW,
+            )
+            if check.returncode != 0:
+                continue
+            logging.info(f"Stopping scheduled task: {tn}")
+            subprocess.run(
+                ["schtasks", "/end", "/tn", tn, "/f"],
+                capture_output=True,
+                creationflags=CREATE_NO_WINDOW,
+            )
+            if tn == LEGACY_TASK_NAME:
+                subprocess.run(
+                    ["schtasks", "/delete", "/tn", tn, "/f"],
+                    capture_output=True,
+                    creationflags=CREATE_NO_WINDOW,
+                )
+        except Exception as e:
+            debug_log(f"Task cleanup {tn}: {e}")
+
+    # 2) Force-kill every other agent process (any path, not only ProgramData).
+    name_match = "|".join(AGENT_PROCESS_NAMES)
+    ps_kill = (
+        f"$my = {my_pid}; "
+        f"Get-Process -ErrorAction SilentlyContinue | "
+        f"Where-Object {{ $_.Id -ne $my -and ($_.ProcessName -match '{name_match}') }} | "
+        f"ForEach-Object {{ "
+        f"  try {{ Stop-Process -Id $_.Id -Force -ErrorAction Stop; "
+        f"       Write-Output $_.Id }} catch {{}} "
+        f"}}"
+    )
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_kill],
+            capture_output=True,
+            text=True,
+            creationflags=CREATE_NO_WINDOW,
+        )
+        pids = [p.strip() for p in (result.stdout or "").splitlines() if p.strip().isdigit()]
+        killed = len(pids)
+        if pids:
+            logging.info(f"Closed {killed} older agent process(es): {', '.join(pids)}")
+        else:
+            logging.info("No other agent processes were running.")
+    except Exception as e:
+        logging.warning(f"Could not enumerate/kill peer agents: {e}")
+
+    # 3) Clear stale lock files left behind by killed peers.
+    _clear_agent_lock_files()
+    time.sleep(1.5)
+    return killed
+
 
 def install_as_service(agent):
     """Sets up the agent to run in the background via Windows Task Scheduler."""
@@ -231,41 +365,23 @@ def install_as_service(agent):
         logging.error("Admin privileges required for background setup.")
         return
 
+    # Always replace any already-running agent before we register / migrate.
+    stop_other_agent_instances(reason="installer")
+
     # --- CRITICAL: Register FIRST so we have identity/secret before backgrounding ---
     if not agent.register():
         logging.error("❌ Agent registration failed. Cannot proceed with background setup.")
         if "--task" not in sys.argv:
             msg = "Automatic setup failed! Please ensure you downloaded the agent from the dashboard and have internet access."
-            ctypes.windll.user32.MessageBoxW(0, msg, "Astra Agent Error", 0x10)
+            ctypes.windll.user32.MessageBoxW(0, msg, f"{AGENT_PRODUCT_NAME} Error", 0x10)
         return
 
-    task_name = "AstraAgentTask"
-    
-    # 1. Stop existing task and killing background process safely
-    # We check if the task actually exists first to avoid hangs or errors
+    task_name = AGENT_TASK_NAME
+
     try:
-        # 1. Stop existing task and killing background process safely
-        # We check if the task actually exists first to avoid hangs or errors
-        check_task = subprocess.run(['schtasks', '/query', '/tn', task_name], capture_output=True, text=True)
-        task_exists = (check_task.returncode == 0)
-        
-        if task_exists:
-            logging.info(f"Existing AstraAgentTask found. Stopping and cleaning up...")
-            subprocess.run(['schtasks', '/stop', '/tn', task_name, '/f'], capture_output=True)
-            
-            # Safely kill only OTHER background instances (running from ProgramData), excluding ourselves
-            ps_kill = f'Get-Process AstraAgent -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like \'*ProgramData*\' -and $_.Id -ne {os.getpid()} }} | Stop-Process -Force'
-            subprocess.run(['powershell', '-Command', ps_kill], capture_output=True, creationflags=CREATE_NO_WINDOW)
-            time.sleep(1)
-        else:
-            logging.info("No existing background task found. Proceeding with fresh setup.")
-    except Exception as e:
-        logging.warning(f"Note: Error while checking for existing task: {e}")
-        
-    try:
-        # Permanent path for stability (C:\ProgramData\AstraAgent)
-        permanent_exe = os.path.join(APPDATA_DIR, "AstraAgent.exe")
-        
+        # Permanent path for stability (C:\ProgramData\PentestAI-Agent)
+        permanent_exe = os.path.join(APPDATA_DIR, AGENT_EXE_NAME)
+
         # Prepare the command for schtasks
         bg_exe = sys.executable
         if getattr(sys, 'frozen', False):
@@ -286,51 +402,63 @@ def install_as_service(agent):
                     if success:
                         bg_exe = permanent_exe
                     else:
-                        msg = "Failed to update AstraAgent.exe because the file is locked by another process.\n\nPlease close any running Astra Agent windows and try again."
+                        msg = (
+                            f"Failed to update {AGENT_EXE_NAME} because the file is locked by another process.\n\n"
+                            f"Please close any running {AGENT_PRODUCT_NAME} windows and try again."
+                        )
                         logging.error(msg)
                         if "--task" not in sys.argv:
-                            ctypes.windll.user32.MessageBoxW(0, msg, "Astra Agent Update Error", 0x10)
+                            ctypes.windll.user32.MessageBoxW(0, msg, f"{AGENT_PRODUCT_NAME} Update Error", 0x10)
                         sys.exit(1)
                 except Exception as e:
                     logging.critical(f"Self-migration error: {e}")
                     sys.exit(1)
-            
+
             # 2. Create/Update the task in Task Scheduler
             # CRITICAL: Use /sc ONSTART and /ru SYSTEM for production reliability after PC restart
             task_cmd = f'"{bg_exe}" --task --backend "{agent.backend_url}"'
             create_cmd = [
-                'schtasks', '/create', '/tn', task_name, 
-                '/tr', task_cmd, 
+                'schtasks', '/create', '/tn', task_name,
+                '/tr', task_cmd,
                 '/sc', 'onstart', '/ru', 'System', '/rl', 'highest', '/f'
             ]
             subprocess.run(create_cmd, check=True, creationflags=CREATE_NO_WINDOW)
 
             # 2b. Disable battery restrictions (critical for laptops)
-            disable_battery_cmd = f'$t = Get-ScheduledTask -TaskName "{task_name}"; $t.Settings.DisallowStartIfOnBatteries = $false; $t.Settings.StopIfGoingOnBatteries = $false; Set-ScheduledTask -TaskName "{task_name}" -Settings $t.Settings'
+            disable_battery_cmd = (
+                f'$t = Get-ScheduledTask -TaskName "{task_name}"; '
+                f'$t.Settings.DisallowStartIfOnBatteries = $false; '
+                f'$t.Settings.StopIfGoingOnBatteries = $false; '
+                f'Set-ScheduledTask -TaskName "{task_name}" -Settings $t.Settings'
+            )
             subprocess.run(['powershell', '-Command', disable_battery_cmd], capture_output=True, creationflags=CREATE_NO_WINDOW)
 
             # 3. Start the task via Task Scheduler AND locally
             logging.info("Starting background task via Task Scheduler...")
             subprocess.run(['schtasks', '/run', '/tn', task_name], capture_output=True, creationflags=CREATE_NO_WINDOW)
-            
+
             # Always ensure an immediate instance starts! Task Scheduler might delay or refuse due to missing AC power.
             try:
                 env = os.environ.copy()
                 for key in list(env.keys()):
                     if key.startswith("_MEI"): env.pop(key, None)
-                subprocess.Popen([bg_exe, "--task", "--backend", agent.backend_url], 
+                subprocess.Popen([bg_exe, "--task", "--backend", agent.backend_url],
                                  creationflags=0x00000008 | 0x00000200, close_fds=True, env=env)
                 logging.info("Immediate background instance spawned successfully via Popen.")
             except Exception as e:
                 logging.error(f"Failed to spawn immediate instance: {e}")
 
         # 4. Success notification and clean exit
-        msg = f"Astra Agent is now running in the background.\n\nBackend: {agent.backend_url}\n\nIt will now show as 'Online' in the dashboard."
+        msg = (
+            f"{AGENT_PRODUCT_NAME} is now running in the background.\n\n"
+            f"Backend: {agent.backend_url}\n\n"
+            f"It will now show as 'Online' in the dashboard."
+        )
         logging.info("Migration and backgrounding successful. Displaying notification.")
-        
+
         # Give Task Scheduler a moment to actually start the process before we release the lock
         time.sleep(2)
-        
+
         logging.info("Releasing logs and lock for final handoff BEFORE showing message box...")
         for handler in logging.root.handlers[:]:
             handler.close()
@@ -343,10 +471,10 @@ def install_as_service(agent):
                 _lock_fd.close()
                 _lock_fd = None
             except: pass
-            
+
         # NOW show message box (since we've released locks) - ONLY in installer mode
         if "--task" not in sys.argv:
-            ctypes.windll.user32.MessageBoxW(0, msg, "Astra Agent Backgrounded", 0x40)
+            ctypes.windll.user32.MessageBoxW(0, msg, f"{AGENT_PRODUCT_NAME} Backgrounded", 0x40)
         sys.exit(0)
 
         
@@ -358,7 +486,7 @@ def install_as_service(agent):
 
 # --- Agent Logic ---
 
-class AstraAgent:
+class PentestAIAgent:
     def __init__(self, override_backend=None):
         self.identity = self.load_identity()
         # Migration/Backward Compatibility: Support both 'access_key' and 'token'
@@ -493,18 +621,23 @@ class AstraAgent:
             logging.info(f"Agent already identified. Ready.")
             return True
         
-        # SILENT REGISTRATION: Just call /register and let the backend handle user matching via IP
-        logging.info("Attempting silent registration...")
-        activation_code = None
-        
+        # Prefer activation code stamped into download filename (PentestAI-Agent_<code>.exe),
+        # then fall back to silent IP matching on the backend.
+        logging.info("Attempting registration...")
+        activation_code = _activation_code_from_exe_name()
+        if activation_code:
+            logging.info("Using activation code from download filename.")
+        else:
+            logging.info("No filename activation code — backend will try IP matching.")
+
         logging.info("Finalizing registration...")
         headers = {}
-        
+
         payload = {
             "hostname": socket.gethostname(),
             "os": f"{platform.system()} {platform.release()}",
             "version": CURRENT_VERSION,
-            "download_token": activation_code
+            "download_token": activation_code,
         }
         try:
             logging.info(f"Connecting to: {self.backend_url}")
@@ -681,7 +814,7 @@ class AstraAgent:
             temp_dir = os.path.join(APPDATA_DIR, "temp")
             os.makedirs(temp_dir, exist_ok=True)
             
-            new_exe_path = os.path.join(temp_dir, "AstraAgent_update.exe")
+            new_exe_path = os.path.join(temp_dir, "PentestAI-Agent_update.exe")
             
             logging.info(f"Downloading update from {download_url}...")
             # We don't use _make_request for downloading from external URLs potentially
@@ -803,7 +936,7 @@ class AstraAgent:
             time.sleep(1)
 
     def start(self):
-        logging.info(f"--- Astra Agent Polling Mode Started Background ---")
+        logging.info(f"--- {AGENT_PRODUCT_NAME} Polling Mode Started Background ---")
         
         # Start heartbeat in a separate thread
         hb_thread = threading.Thread(target=self.heartbeat_loop, daemon=True)
@@ -859,7 +992,7 @@ class AstraAgent:
 
 if __name__ == "__main__":
     try:
-        parser = argparse.ArgumentParser(description="Astra Security Agent")
+        parser = argparse.ArgumentParser(description="PentestAI Security Agent")
         parser.add_argument("--backend", help="Backend API URL")
         parser.add_argument("--task", action="store_true", help="Run in task mode (skip installation)")
         parser.add_argument("--silent", action="store_true", help="Suppress UI message boxes during setup")
@@ -879,49 +1012,45 @@ if __name__ == "__main__":
 
         logging.info(f"Agent starting... (Version: {CURRENT_VERSION})")
 
-        # 4. Singleton check using file lock (only for the --task runner)
-        # 4. Singleton check using file lock (only for the --task runner)
+        # 4. Replace any already-running agent, then take the singleton lock.
+        if platform.system() == "Windows":
+            stop_other_agent_instances(reason="startup")
+
         if args.task:
             locked = False
-            # Patience: Wait up to 30s for lock (installer might be finishing up)
-            for attempt in range(60): # 60 * 0.5s = 30s
+            # Short wait for installer handoff; if still blocked, force-kill peers again.
+            for attempt in range(40):  # ~20s
                 try:
                     _lock_fd = open(LOCK_FILE, "a")
                     msvcrt.locking(_lock_fd.fileno(), msvcrt.LK_NBLCK, 1)
                     locked = True
                     break
                 except (IOError, OSError):
-                    if attempt % 20 == 0: # Every 10s
-                        logging.info("Waiting for lock (installer may still be running)...")
+                    if attempt == 10:
+                        logging.warning("Lock still held — forcing other agents closed again...")
+                        stop_other_agent_instances(reason="lock-retry")
+                    elif attempt % 10 == 0:
+                        logging.info("Waiting for singleton lock...")
                     time.sleep(0.5)
-            
+
             if not locked:
-                logging.error("❌ Could not acquire singleton lock after 60s. Another instance might be stuck.")
+                logging.error("Could not acquire singleton lock after cleanup. Exiting.")
                 sys.exit(0)
-        else:
-            # Installer mode: Check if existing one is running to stop it if necessary
-            try:
-                temp_lock = open(LOCK_FILE, "a")
-                msvcrt.locking(temp_lock.fileno(), msvcrt.LK_NBLCK, 1)
-                temp_lock.close()
-                # If we got the lock, it means no background process is running
-            except:
-                logging.info("Existing agent detected.")
 
         # Create agent instance
         try:
-            agent = AstraAgent(args.backend)
+            agent = PentestAIAgent(args.backend)
             
             import atexit
             atexit.register(agent.stop)
 
             if platform.system() == "Windows" and not args.task:
-                # Check if task exists, if not install it
+                # Installer path also calls stop_other_agent_instances again before migrate.
                 install_as_service(agent)
         except Exception as e:
             logging.critical(f"Failed during initialization: {e}")
             if not args.task:
-                ctypes.windll.user32.MessageBoxW(0, f"Initialization Error: {e}", "Astra Agent Error", 0x10)
+                ctypes.windll.user32.MessageBoxW(0, f"Initialization Error: {e}", f"{AGENT_PRODUCT_NAME} Error", 0x10)
             sys.exit(1)
         
         if args.task:
@@ -946,6 +1075,6 @@ if __name__ == "__main__":
         print(error_msg)
         if not getattr(args, 'task', False) and not getattr(args, 'silent', False):
             try:
-                ctypes.windll.user32.MessageBoxW(0, error_msg, "Astra Agent Fatal Error", 0x10)
+                ctypes.windll.user32.MessageBoxW(0, error_msg, f"{AGENT_PRODUCT_NAME} Fatal Error", 0x10)
             except: pass
         sys.exit(1)

@@ -16,6 +16,6 @@ class Config:
     JWT_EXPIRATION_MINUTES = int(os.getenv("JWT_EXPIRATION_MINUTES", 21600))
     PREMIUM_KEY = os.getenv("PREMIUM_KEY", "Premium")
     STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-    LATEST_AGENT_VERSION = "1.2.4"
+    LATEST_AGENT_VERSION = "1.2.6"
 
 config = Config()

@@ -52,7 +52,7 @@
     "description": "Identifies outdated software, misconfigurations, and security flaws on endpoints",
     "type": "Vulnerabilities",
     "image": "/images/endpoint.png",
-    "coming_soon": true,
+    "coming_soon": false,
     "premium_feat": false
   }
 ]

@@ -3563,95 +3563,148 @@ def format_device_conclusion(sections, scan_results):
 
 
 # ── Severity Breakdown ────────────────────────────────────────────────────────
-def format_device_severity_breakdown(sections, scan_results):
+def collect_device_findings(sections, scan_results):
     """
-    Counts findings per severity level and renders a summary table + badge row.
+    Build structured endpoint findings used by the severity table + detail list.
 
-    Severity rules (as requested):
-      Critical : (reserved — no auto-rules currently)
+    Severity rules:
+      Critical : (reserved)
       High     : Endpoint Malware Scan — any file with status != "safe"
       Medium   : System Time Validation not OK
                  Suspicious Auto-Start Services found (any rows)
                  Tamper Protection == False
                  Defender / Antivirus real-time == False
-      Low      : EDR process column shows a third-party agent (Present AND not a known MS process)
+      Low      : EDR third-party agent present
                  Boot Mode contains BIOS/Legacy
                  Partition Style is MBR
                  Latest hotfix KB5072033 is NOT present
                  License Status is Unlicensed (status != 1)
                  Kernel version < 10.0.26100.6899
     """
+    findings = []
 
-    critical = []
-    high     = []
-    medium   = []
-    low      = []
+    def add(severity, name, description, remediation=""):
+        findings.append(
+            {
+                "name": name,
+                "severity": severity,
+                "description": description,
+                "remediation": remediation,
+                "impact": "",
+                "evidence": "",
+                "url": "",
+            }
+        )
 
-    # ── High: Malware Scan ───────────────────────────────────────────────────
-    malware_lines = scan_results.get("Malware Scan", [])
-    unsafe_files  = []
+    malware_lines = scan_results.get("Malware Scan", []) or []
+    if isinstance(malware_lines, str):
+        malware_lines = malware_lines.splitlines()
+    unsafe_files = []
     for l in malware_lines:
-        parts = [p.strip() for p in l.split("|")]
+        parts = [p.strip() for p in str(l).split("|")]
         if len(parts) >= 3 and parts[2].lower() != "safe":
             unsafe_files.append(parts[0])
     if unsafe_files:
-        high.append(f"Endpoint Malware Scan — {len(unsafe_files)} unsafe file(s) detected: {', '.join(unsafe_files)}")
+        add(
+            "High",
+            "Endpoint Malware Scan",
+            f"{len(unsafe_files)} unsafe file(s) detected: {', '.join(unsafe_files)}",
+            "Quarantine or remove the flagged files and re-run a full antivirus scan.",
+        )
 
-    # ── Medium ───────────────────────────────────────────────────────────────
-    # System Time Validation
     s1 = sections.get(1, {}).get("lines", [])
     time_status = _get(s1, r"Status\s*:\s*(.+)", "")
-    if time_status.strip().upper() != "OK" and time_status:
-        medium.append(f"System Time Validation — status is '{time_status}' (expected OK)")
+    if time_status and time_status.strip().upper() != "OK":
+        add(
+            "Medium",
+            "System Time Validation",
+            f"Status is '{time_status}' (expected OK).",
+            "Sync the system clock with a trusted NTP source and investigate unexpected time drift.",
+        )
 
-    # Suspicious Auto-Start Services
     s2 = sections.get(2, {}).get("lines", [])
+    service_names = [
+        _get([l], r"Name\s*:\s*(.+)", "")
+        for l in s2
+        if l.lower().startswith("name:")
+    ]
+    service_names = [n for n in service_names if n]
     if s2:
-        medium.append(f"Suspicious Auto-Start Services — {len(s2)} suspicious service(s) found")
+        preview = ", ".join(service_names[:8])
+        more = f" (+{len(service_names) - 8} more)" if len(service_names) > 8 else ""
+        add(
+            "Medium",
+            "Suspicious Auto-Start Services",
+            f"{len(service_names) or len(s2)} auto-start service(s) flagged"
+            + (f": {preview}{more}." if preview else "."),
+            "Review each auto-start service, disable unused ones, and verify publisher/path integrity.",
+        )
 
-    # Tamper Protection
     s8 = sections.get(8, {}).get("lines", [])
     tamper = _get(s8, r"IsTamperProtected\s*:\s*(.+)", "")
     if tamper.strip().lower() == "false":
-        medium.append("Microsoft Defender Tamper Protection — Tamper Protection is disabled")
+        add(
+            "Medium",
+            "Microsoft Defender Tamper Protection",
+            "Tamper Protection is disabled.",
+            "Enable Tamper Protection in Windows Security → Virus & threat protection settings.",
+        )
 
-    # Defender / Antivirus
     s11 = sections.get(11, {}).get("lines", [])
     rt = _get(s11, r"RealTimeProtectionEnabled\s*:\s*(.+)", "")
     if rt.strip().lower() == "false":
-        medium.append("Defender / Antivirus — Real-Time Protection is disabled")
+        add(
+            "Medium",
+            "Defender / Antivirus",
+            "Real-Time Protection is disabled.",
+            "Enable real-time protection and confirm antivirus signatures are up to date.",
+        )
 
-    # ── Low ──────────────────────────────────────────────────────────────────
-    # EDR/XDR — third-party agent present (Present in Known Security Agents row, excluding MS processes)
     s12 = sections.get(12, {}).get("lines", [])
     edr_proc = _get(s12, r"EDR_Processes\s*:\s*(.+)", "")
     ms_keywords = ("microsoftwindows", "windows", "windefend", "sense", "mdcoresvc", "mddlpsvc")
     if edr_proc and edr_proc.lower() not in ("none", "not present", "n/a", ""):
-        procs = [p.strip() for p in edr_proc.split(",")]
+        procs = [p.strip() for p in edr_proc.split(",") if p.strip()]
         third_party = [p for p in procs if not any(k in p.lower() for k in ms_keywords)]
         if third_party:
-            low.append(f"Outside EDR/XDR — Third-party agent(s) present: {', '.join(third_party)}")
+            add(
+                "Low",
+                "Outside EDR / XDR",
+                f"Third-party agent(s) present: {', '.join(third_party)}",
+                "Confirm these agents are approved security tools; remove unknown EDR processes.",
+            )
 
-    # Boot Mode — BIOS/Legacy
     s5 = sections.get(5, {}).get("lines", [])
     boot = _get(s5, r"BootMode\s*:\s*(.+)", "")
     if "legacy" in boot.lower() or "bios" in boot.lower():
-        low.append(f"Boot Mode — Legacy BIOS detected ('{boot}'). UEFI with Secure Boot recommended.")
+        add(
+            "Low",
+            "Boot Mode & Secure Boot",
+            f"Legacy BIOS detected ('{boot}'). UEFI with Secure Boot is recommended.",
+            "Migrate the disk to GPT/UEFI and enable Secure Boot in firmware settings.",
+        )
 
-    # Partition Style — MBR
     s10 = sections.get(10, {}).get("lines", [])
     partition = _get(s10, r"PartitionStyle\s*:\s*(.+)", "")
     if "mbr" in partition.lower():
-        low.append(f"Disk Partition Style — MBR partition detected. GPT is recommended.")
+        add(
+            "Low",
+            "Disk Partition Style",
+            "MBR partition detected. GPT is recommended.",
+            "Convert the system disk to GPT when hardware and recovery options allow.",
+        )
 
-    # Installed Hotfixes — KB5072033 missing
     target_kb = "KB5072033"
     s13 = sections.get(13, {}).get("lines", [])
     kb_ids = [_re.search(r"(KB\d+)", l).group(1) for l in s13 if _re.search(r"KB\d+", l)]
     if target_kb not in kb_ids:
-        low.append(f"Installed Hotfixes — Latest recommended hotfix {target_kb} is not installed")
+        add(
+            "Low",
+            "Installed Hotfixes",
+            f"Latest recommended hotfix {target_kb} is not installed.",
+            f"Install Windows Update package {target_kb} (or the current cumulative update) and reboot.",
+        )
 
-    # License Status — Unlicensed
     s17 = sections.get(17, {}).get("lines", [])
     lic_status = "Unknown"
     for l in s17:
@@ -3660,22 +3713,40 @@ def format_device_severity_breakdown(sections, scan_results):
             lic_status = m.group(1).strip()
             break
     if lic_status != "1":
-        low.append(f"Windows License Status — Unlicensed or non-standard activation (status code: {lic_status})")
+        add(
+            "Low",
+            "Windows License Status",
+            f"Unlicensed or non-standard activation (status code: {lic_status}).",
+            "Activate Windows with a valid license and verify licensing health with `slmgr /dlv`.",
+        )
 
-    # Kernel Version < 10.0.26100.6899
     s7 = sections.get(7, {}).get("lines", [])
     kernel = next((l for l in s7 if _re.match(r"\d+\.\d+", l)), "")
     if kernel:
         try:
-            parts_k  = [int(x) for x in kernel.split(".")]
-            min_k    = [10, 0, 26100, 6899]
+            parts_k = [int(x) for x in kernel.split(".")]
+            min_k = [10, 0, 26100, 6899]
             if parts_k < min_k:
-                low.append(f"Kernel Version — {kernel} is below recommended minimum 10.0.26100.6899")
+                add(
+                    "Low",
+                    "Kernel Version",
+                    f"{kernel} is below recommended minimum 10.0.26100.6899.",
+                    "Install the latest Windows cumulative updates to raise the kernel build.",
+                )
         except Exception:
             pass
 
-    # ── Render ───────────────────────────────────────────────────────────────
-    total = len(critical) + len(high) + len(medium) + len(low)
+    return findings
+
+
+def format_device_severity_breakdown(sections, scan_results):
+    """Counts findings per severity level and renders summary + detail list."""
+    findings = collect_device_findings(sections, scan_results)
+    critical = [f for f in findings if f["severity"] == "Critical"]
+    high = [f for f in findings if f["severity"] == "High"]
+    medium = [f for f in findings if f["severity"] == "Medium"]
+    low = [f for f in findings if f["severity"] == "Low"]
+    total = len(findings)
 
     th_style = ("background:#4a4a4a;color:#fff;font-weight:bold;"
                 "padding:12px 16px;text-align:center;font-size:0.95em;")
@@ -3708,9 +3779,46 @@ def format_device_severity_breakdown(sections, scan_results):
   </tr>
 </table>"""
 
+    color_map = {
+        "Critical": "#c0392b",
+        "High": "#e67e22",
+        "Medium": "#f1c40f",
+        "Low": "#27ae60",
+        "Info": "#7f8c8d",
+    }
+    detail_rows = ""
+    for f in findings:
+        sev = f["severity"]
+        color = color_map.get(sev, "#7f8c8d")
+        detail_rows += (
+            f"<tr>"
+            f"<td style='padding:10px 14px;border:1px solid #ddd;'>"
+            f"<span style='display:inline-block;background:{color};color:#fff;"
+            f"border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;'>{_esc(sev)}</span></td>"
+            f"<td style='padding:10px 14px;border:1px solid #ddd;'>"
+            f"<div style='font-weight:700;margin-bottom:4px;'>{_esc(f['name'])}</div>"
+            f"<div style='color:#444;margin-bottom:4px;'>{_esc(f['description'])}</div>"
+            f"<div style='color:#666;font-size:0.92em;'><b>Remediation:</b> {_esc(f.get('remediation') or 'Review and remediate according to policy.')}</div>"
+            f"</td></tr>"
+        )
+
+    details = ""
+    if findings:
+        details = f"""
+<br><h2 style='margin-bottom:6px;'>Finding Details</h2>
+<p style='color:#555;margin:0 0 10px 0;'>Expandable detail for each counted issue — same items as the severity totals above.</p>
+<table class='endpoint-findings' style='width:100%;border-collapse:collapse;margin:0 0 18px 0;'>
+  <tr>
+    <th style='{th_style}border:1px solid #555;width:120px;'>Severity</th>
+    <th style='{th_style}border:1px solid #555;'>Finding</th>
+  </tr>
+  {detail_rows}
+</table>"""
+
     return (
         "<br><h2 style='margin-bottom:6px;'>Severity Breakdown</h2>"
         f"{sev_table}"
+        f"{details}"
     )
 
 

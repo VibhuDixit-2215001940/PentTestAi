@@ -1,7 +1,7 @@
 import random
 from models import ScanResult, Notification, Scan, ScanTask
 from models.base import get_ist_time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import os
 import re
 import sys
@@ -81,16 +81,70 @@ async def cancel_scan_in_db(reference_id: str, reason: str = "Tab closed or manu
             task_result = await session.execute(
                 select(ScanTask).where(
                     ScanTask.scan_id == scan_result.scan_id,
-                    ScanTask.status == "running",
+                    ScanTask.status.in_(("pending", "running")),
                 )
             )
-            task = task_result.scalar_one_or_none()
+            tasks = list(task_result.scalars().all())
+        else:
+            tasks = [task]
 
-        if task:
-            task.status = "failed"
-            task.completed_at = get_ist_time()
+        for t in tasks:
+            t.status = "failed"
+            t.completed_at = get_ist_time()
 
         await session.commit()
+
+
+async def _fail_stale_agent_runs(session, ist_now):
+    """
+    If the Windows agent dies mid-run, ScanResult stays incomplete and the UI
+    shows Pending forever. Fail those rows when the agent has gone quiet.
+    """
+    from models import Agent
+
+    stale_before = ist_now - timedelta(minutes=10)
+    agent_cutoff = ist_now - timedelta(minutes=5)
+
+    result = await session.execute(
+        select(ScanResult).where(ScanResult.is_completed == False, ScanResult.source == "agent")
+    )
+    open_results = list(result.scalars().all())
+    if not open_results:
+        return
+
+    for sr in open_results:
+        started = sr.start_time or ist_now
+        if started > stale_before:
+            continue
+
+        task = None
+        task_id = _try_parse_uuid(sr.reference_id)
+        if task_id:
+            task = await session.get(ScanTask, task_id)
+
+        agent = None
+        if task:
+            agent = await session.get(Agent, task.agent_id)
+        agent_alive = bool(
+            agent
+            and agent.last_seen
+            and agent.last_seen > agent_cutoff
+            and (agent.status or "").lower() == "online"
+        )
+        if agent_alive:
+            continue
+
+        sr.is_completed = True
+        sr.is_failed = True
+        sr.has_error = True
+        sr.error_message = sr.error_message or "Agent went offline before the scan finished."
+        sr.end_time = ist_now
+        if task and task.status in ("pending", "running"):
+            task.status = "failed"
+            task.completed_at = ist_now
+        logging.warning("Marked stale agent run %s as failed (agent offline)", sr.reference_id)
+
+    await session.commit()
 
 
 async def _monitor_heartbeats():
@@ -114,6 +168,9 @@ async def _monitor_heartbeats():
                 with heartbeat_lock:
                     if ref_id in last_heartbeats:
                         del last_heartbeats[ref_id]
+
+            async with AsyncSessionLocal() as session:
+                await _fail_stale_agent_runs(session, get_ist_time())
         except Exception as e:
             logging.error(f"Heartbeat Monitor Error: {e}")
 

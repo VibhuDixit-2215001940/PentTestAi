@@ -3,7 +3,6 @@ import sys
 import argparse
 import ipaddress
 import os
-import tldextract
 from urllib.parse import urlparse
 # Add current directory to sys.path to ensure local imports work regardless of execution context
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -55,6 +54,9 @@ def is_subdomain(url):
     if not host:
         return False
 
+    # Lazy import — endpoint/network scans must not require this package.
+    import tldextract
+
     # Extract domain parts
     extracted = tldextract.extract(host)
 
@@ -64,7 +66,7 @@ def is_subdomain(url):
 def get_parser():
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument('-h', '--help', action='store_true', help='Show help message and exit.')
-    parser.add_argument('-u', '--update', action='store_true', help='Update Astra.')
+    parser.add_argument('-u', '--update', action='store_true', help='Update scanner.')
     parser.add_argument('-s', '--skip', action='append', default=[], help='Skip some tools')
     parser.add_argument('-n', '--nospinner', action='store_true', help='Disable the idle loader/spinner.')
     parser.add_argument('target', nargs='?', metavar='URL', help='URL/IP to scan.', default='', type=str)

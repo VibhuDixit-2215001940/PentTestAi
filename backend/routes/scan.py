@@ -99,11 +99,13 @@ async def get_webscan(scan_id: str, request: Request, db: AsyncSession = Depends
             )
 
         running = await db.execute(
-            select(ScanResult).where(
-                ScanResult.scan_id == scan.id, ScanResult.is_completed == False
-            )
+            select(ScanResult)
+            .where(ScanResult.scan_id == scan.id, ScanResult.is_completed == False)
+            .order_by(ScanResult.start_time.desc())
         )
-        running_scan = running.scalar_one_or_none()
+        # Multiple incomplete rows can exist if Start was clicked twice; never
+        # use scalar_one_or_none() here — it 500s the whole scan detail page.
+        running_scan = running.scalars().first()
 
         return {
             "id": str(scan.id),
