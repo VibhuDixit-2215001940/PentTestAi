@@ -18,6 +18,7 @@ import {
   normalizeApiFindings,
   parseScanReport,
 } from "../utils/parseScanReport";
+import { buildPortalPreviewHtml } from "../utils/buildPortalPreviewHtml";
 
 const severityTone = (severity = "") => {
   const s = String(severity).toLowerCase();
@@ -26,6 +27,73 @@ const severityTone = (severity = "") => {
   if (s.includes("medium") || s.includes("elevated")) return "bg-amber-50 text-amber-800 ring-amber-200";
   if (s.includes("low")) return "bg-emerald-50 text-emerald-800 ring-emerald-200";
   return "bg-canvas text-mute ring-line";
+};
+
+const sectionStatusTone = (status) => {
+  if (status === "bad") return "bg-red-50 text-red-700 ring-red-200";
+  if (status === "warn") return "bg-amber-50 text-amber-800 ring-amber-200";
+  if (status === "ok") return "bg-emerald-50 text-emerald-800 ring-emerald-200";
+  return "bg-canvas text-mute ring-line";
+};
+
+const sectionStatusLabel = (status) => {
+  if (status === "bad") return "Attention";
+  if (status === "warn") return "Review";
+  if (status === "ok") return "OK";
+  return "Info";
+};
+
+const ReportTable = ({ table }) => {
+  if (!table?.rows?.length) return null;
+  const colCount = Math.max(
+    table.headers?.length || 0,
+    ...table.rows.map((r) => r.length)
+  );
+  const headers =
+    table.headers?.length === colCount
+      ? table.headers
+      : Array.from({ length: colCount }, (_, i) => table.headers?.[i] || `Col ${i + 1}`);
+
+  return (
+    <div className="overflow-x-auto rounded-xl border border-line">
+      <table className="w-full text-sm">
+        {headers.some(Boolean) && (
+          <thead>
+            <tr className="border-b border-line bg-canvas/60 text-left text-[11px] uppercase tracking-[0.12em] text-mute">
+              {headers.map((h, i) => (
+                <th key={`${h}-${i}`} className="px-3 py-2 font-semibold whitespace-nowrap">
+                  {h || "—"}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody className="divide-y divide-line/80">
+          {table.rows.map((row, ri) => (
+            <tr key={ri} className="align-top">
+              {Array.from({ length: colCount }, (_, ci) => {
+                const cell = row[ci] || { text: "", tone: "neutral" };
+                return (
+                  <td
+                    key={ci}
+                    className={`px-3 py-2 ${
+                      cell.tone === "ok"
+                        ? "text-emerald-700 font-semibold"
+                        : cell.tone === "bad"
+                          ? "text-red-700 font-semibold"
+                          : "text-ink"
+                    }`}
+                  >
+                    {cell.text || "—"}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 };
 
 const Results = () => {
@@ -37,6 +105,7 @@ const Results = () => {
   const [fullData, setFullData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [openFinding, setOpenFinding] = useState(null);
+  const [openSection, setOpenSection] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -161,13 +230,45 @@ const Results = () => {
   };
 
   const openPreview = () => {
-    if (!fullData?.report) {
+    if (!fullData || (!fullData.report && !findings.length && !(parsed.reportSections || []).length)) {
       toast.error("Report not available.");
       return;
     }
-    const win = window.open();
+    const riskColors = {
+      Critical: { bg: "#fef2f2", fg: "#b91c1c" },
+      High: { bg: "#fff7ed", fg: "#9a3412" },
+      Elevated: { bg: "#fffbeb", fg: "#92400e" },
+      Moderate: { bg: "#fffbeb", fg: "#92400e" },
+      Low: { bg: "#ecfdf5", fg: "#047857" },
+    };
+    const html = buildPortalPreviewHtml({
+      scanName: fullData.scan_name,
+      scanType: fullData.scan_type || "Web Application",
+      statusLabel:
+        fullData.is_failed || fullData.has_error
+          ? "Failed"
+          : fullData.is_completed
+            ? "Completed"
+            : "Pending",
+      target: parsed.target || "—",
+      startedLabel: fullData.start_time
+        ? formatDateAMPM(fullData.start_time)
+        : parsed.scanDate || "",
+      summary: parsed.summary,
+      conclusion: parsed.conclusion,
+      risk: {
+        label: risk.label,
+        ...(riskColors[risk.label] || riskColors.Elevated),
+      },
+      counts,
+      totalFindings,
+      reportSections: parsed.reportSections || [],
+      findings,
+      logoUrl: LogoMark,
+    });
+    const win = window.open("", "_blank");
     if (win) {
-      win.document.write(withReportLogo(fullData.report));
+      win.document.write(html);
       win.document.close();
     }
   };
@@ -201,6 +302,7 @@ const Results = () => {
   const cookieRows = parsed.cookieSecurity?.rows || [];
   const cookieSummary = parsed.cookieSecurity?.summary || null;
   const cookieIssues = parsed.cookieSecurity?.issueCount || 0;
+  const reportSections = parsed.reportSections || [];
 
   const metricCards = [
     { label: "Total", value: totalFindings, tone: "text-ink" },
@@ -241,7 +343,7 @@ const Results = () => {
         </div>
         <div className="flex flex-wrap gap-2 relative">
           <button type="button" className="btn btn-ghost" onClick={openPreview}>
-            Open HTML preview
+            Preview report
           </button>
           <button type="button" className="btn btn-ink" onClick={() => setExportOpen((v) => !v)}>
             Export PDF
@@ -252,7 +354,7 @@ const Results = () => {
                 Download PDF
               </button>
               <button type="button" className="w-full text-left text-sm px-3 py-2 rounded-xl hover:bg-canvas" onClick={openPreview}>
-                Preview HTML
+                Portal preview
               </button>
             </div>
           )}
@@ -451,11 +553,90 @@ const Results = () => {
         </section>
       )}
 
-      {/* E. Findings */}
+      {/* E. Full report sections — same order as PDF/HTML */}
+      {reportSections.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="font-display text-lg font-semibold shell-heading">Assessment report</h2>
+            <p className="text-sm shell-muted">
+              {reportSections.length} sections · same order as the generated PDF/HTML · expand a card for full detail
+            </p>
+          </div>
+          <WavePanel className="rounded-[24px] overflow-hidden" variant="end">
+            <ul className="divide-y divide-line">
+              {reportSections.map((section, i) => {
+                const key = `section-${i}-${section.title}`;
+                const open = openSection === key;
+                return (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      className="w-full text-left px-5 py-4 flex items-start gap-3 md:gap-5 hover:bg-canvas/50 transition"
+                      onClick={() => setOpenSection(open ? null : key)}
+                      aria-expanded={open}
+                    >
+                      <span
+                        className={`shrink-0 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${sectionStatusTone(
+                          section.status
+                        )}`}
+                      >
+                        {sectionStatusLabel(section.status)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-sm text-ink">{section.title}</p>
+                        {!open && section.preview && (
+                          <p className="mt-1 text-sm text-mute leading-relaxed line-clamp-2">{section.preview}</p>
+                        )}
+                      </div>
+                      <HiChevronDown
+                        className={`mt-1 h-5 w-5 shrink-0 text-mute transition ${open ? "rotate-180" : ""}`}
+                      />
+                    </button>
+                    {open && (
+                      <div className="px-5 pb-5 md:pl-28 space-y-4 text-sm">
+                        {section.paragraphs.map((p, pi) => (
+                          <p key={pi} className="text-ink leading-relaxed whitespace-pre-wrap">
+                            {p}
+                          </p>
+                        ))}
+                        {section.tables.map((table, ti) => (
+                          <ReportTable key={ti} table={table} />
+                        ))}
+                        {section.subsections.map((sub, si) => (
+                          <div key={si} className="rounded-2xl border border-line/80 bg-white/50 p-4 space-y-3">
+                            <p className="font-display font-semibold text-ink">{sub.title}</p>
+                            {sub.paragraphs.map((p, pi) => (
+                              <p key={pi} className="text-mute leading-relaxed whitespace-pre-wrap">
+                                {p}
+                              </p>
+                            ))}
+                            {sub.tables.map((table, ti) => (
+                              <ReportTable key={ti} table={table} />
+                            ))}
+                          </div>
+                        ))}
+                        {!section.paragraphs.length &&
+                          !section.tables.length &&
+                          !section.subsections.length && (
+                            <p className="text-mute">No additional detail in this section.</p>
+                          )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </WavePanel>
+        </section>
+      )}
+
+      {/* E2. Severity-flagged findings (endpoint + web CVE cards) */}
       <section className="space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-semibold shell-heading">Vulnerability findings</h2>
+            <h2 className="font-display text-lg font-semibold shell-heading">
+              {reportSections.length ? "Priority findings" : "Vulnerability findings"}
+            </h2>
             <p className="text-sm shell-muted">
               {findings.length
                 ? `${filteredFindings.length} shown · expand a card for details and remediation`

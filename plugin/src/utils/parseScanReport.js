@@ -403,6 +403,126 @@ function parseWaf(doc, reportText) {
 }
 
 /**
+ * Walk every H2 in document order and capture tables / notes / subsections
+ * so the dashboard can mirror the PDF/HTML report layout.
+ */
+export function parseReportSections(doc) {
+  const headings = Array.from(doc.querySelectorAll("h2"));
+  const seenTitles = new Set();
+  const sections = [];
+
+  headings.forEach((h2, index) => {
+    const title = clean(h2.textContent);
+    if (!title) return;
+
+    // Skip chrome / empty duplicates; keep Severity Breakdown + last Summary + Conclusion.
+    if (/^endpoint scan report$/i.test(title)) return;
+    if (/^finding details$/i.test(title)) return;
+    if (/^summary$/i.test(title)) {
+      // Prefer the later executive Summary over the template intro.
+      const laterSummary = headings.slice(index + 1).some((h) => /^summary$/i.test(clean(h.textContent)));
+      if (laterSummary) return;
+    }
+
+    const key = title.toLowerCase();
+    if (seenTitles.has(key) && !/^summary$/i.test(title)) return;
+    seenTitles.add(key);
+
+    const paragraphs = [];
+    const tables = [];
+    const subsections = [];
+    let status = null; // ok | warn | bad | null
+    let currentSub = null;
+
+    let node = h2.nextSibling;
+    while (node) {
+      if (node.nodeType === 1) {
+        if (node.tagName === "H2") break;
+        if (node.classList?.contains("footer-container")) break;
+
+        if (node.tagName === "H3") {
+          currentSub = { title: clean(node.textContent), paragraphs: [], tables: [] };
+          subsections.push(currentSub);
+          node = node.nextSibling;
+          continue;
+        }
+
+        if (node.tagName === "P") {
+          const t = clean(node.textContent);
+          if (t) {
+            if (currentSub) currentSub.paragraphs.push(t);
+            else paragraphs.push(t);
+            if (/recommended|attention|outdated|disabled|unlicensed|legacy|mbr|not installed|unsafe|high-risk/i.test(t)) {
+              status = status === "bad" ? "bad" : "warn";
+            }
+            if (/\bOK\b|enabled|licensed|up-to-date|none found|no .+ found|fully activated/i.test(t) && status !== "bad" && status !== "warn") {
+              status = "ok";
+            }
+          }
+        } else if (node.tagName === "TABLE") {
+          const headers = Array.from(node.querySelectorAll("thead th, tr:first-child th")).map((th) =>
+            clean(th.textContent)
+          );
+          const bodyRows = Array.from(node.querySelectorAll("tbody tr, tr")).filter((tr) => tr.querySelector("td"));
+          const rows = bodyRows.map((tr) => {
+            const cells = Array.from(tr.querySelectorAll("td")).map((td) => {
+              const text = clean(td.textContent);
+              const style = (td.getAttribute("style") || "").toLowerCase();
+              let tone = "neutral";
+              if (/color\s*:\s*(green|#27ae60|#2ecc71)/i.test(style)) tone = "ok";
+              if (/color\s*:\s*(red|#c0392b|#e74c3c|#e67e22)/i.test(style)) tone = "bad";
+              if (tone === "bad") status = "bad";
+              else if (tone === "ok" && status !== "bad") status = status || "ok";
+              return { text, tone };
+            });
+            return cells;
+          });
+          const table = {
+            headers: headers.length ? headers : [],
+            rows,
+          };
+          if (currentSub) currentSub.tables.push(table);
+          else tables.push(table);
+        } else if (node.tagName === "UL" || node.tagName === "OL") {
+          const items = Array.from(node.querySelectorAll("li"))
+            .map((li) => clean(li.textContent))
+            .filter(Boolean);
+          if (items.length) {
+            const block = items.map((item) => `• ${item}`).join("\n");
+            if (currentSub) currentSub.paragraphs.push(block);
+            else paragraphs.push(block);
+          }
+        } else if (node.tagName === "BR" || node.tagName === "STYLE" || node.tagName === "SCRIPT") {
+          // ignore
+        } else {
+          // Nested wrappers sometimes hold tables/paragraphs
+          const nestedPs = Array.from(node.querySelectorAll(":scope > p")).map((p) => clean(p.textContent)).filter(Boolean);
+          nestedPs.forEach((t) => paragraphs.push(t));
+        }
+      }
+      node = node.nextSibling;
+    }
+
+    const preview =
+      paragraphs.find((p) => p.length > 8 && !/^\*/.test(p)) ||
+      (tables[0]?.rows?.[0] || []).map((c) => c.text).filter(Boolean).join(" · ") ||
+      subsections[0]?.title ||
+      "";
+
+    sections.push({
+      title,
+      status,
+      preview: preview.slice(0, 220),
+      paragraphs,
+      tables,
+      subsections,
+    });
+  });
+
+  return sections;
+}
+
+/**
  * Parse generated HTML report into structured dashboard data.
  * Uses the same report string as HTML/PDF export — no second analysis pipeline.
  */
@@ -423,6 +543,7 @@ export function parseScanReport(reportHtml = "") {
       dns: [],
       waf: "",
       findings: [],
+      reportSections: [],
       hasReport: false,
     };
   }
@@ -433,7 +554,11 @@ export function parseScanReport(reportHtml = "") {
   const scanDate =
     clean((html.match(/<strong>\s*Scan Date:\s*<\/strong>\s*([^<]+)/i) || [])[1]) || null;
 
-  const summaryH = findHeading(doc, "h2", /^summary$/i);
+  // Prefer the last Summary heading (executive) over the static template intro.
+  const summaryHeadings = Array.from(doc.querySelectorAll("h2")).filter((el) =>
+    /^summary$/i.test(clean(el.textContent))
+  );
+  const summaryH = summaryHeadings[summaryHeadings.length - 1] || null;
   let summary = summaryH
     ? collectUntil(summaryH, (n) => n.tagName === "H2" || (n.classList && n.classList.contains("sev-table")))
     : "";
@@ -441,6 +566,7 @@ export function parseScanReport(reportHtml = "") {
   summary = summary
     .replace(/Vulnerability Assessment and Penetration Testing \(VAPT\)[\s\S]*?impact\./i, "")
     .replace(/The purpose of this vulnerability assessment[\s\S]*?attention\./i, "")
+    .replace(/This executive summary, prepared by[\s\S]*?industry standards\./i, "")
     .trim();
 
   const conclusionH = findHeading(doc, "h2", /conclusion/i);
@@ -467,6 +593,7 @@ export function parseScanReport(reportHtml = "") {
     dns: parseDns(doc),
     waf: parseWaf(doc, html),
     findings: parseFindingsFromReport(doc),
+    reportSections: parseReportSections(doc),
     hasReport: true,
   };
 }
