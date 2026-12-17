@@ -50,3 +50,4 @@ uvicorn==0.40.0
 wafw00f==2.3.2
 python-multipart
 tldextract
+groq>=1.7.0

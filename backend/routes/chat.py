@@ -9,7 +9,6 @@ from typing import Deque, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
-from groq import AsyncGroq
 
 from config import config
 
@@ -154,6 +153,15 @@ async def chat(payload: ChatRequest, request: Request):
         )
 
     _check_rate_limit(_rate_key(request))
+
+    try:
+        from groq import AsyncGroq
+    except ImportError as e:
+        logger.error("groq package missing: %s", e)
+        raise HTTPException(
+            status_code=503,
+            detail="Chat assistant dependency is not installed on the server.",
+        )
 
     client = AsyncGroq(api_key=config.GROQ_API_KEY)
     model = config.GROQ_MODEL or "llama-3.3-70b-versatile"
