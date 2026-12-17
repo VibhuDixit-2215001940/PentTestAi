@@ -15,6 +15,8 @@ try:
     from .subdomain_scanner import run_subdomain_scan
     from .network_scanner import run_network_scan
     from .endpoint_scanner import run_endpoint_scan
+    from .ping_scanner import run_ping_scan
+    from .iso_scanner import run_iso_scan
     from .style import logo
 except (ImportError, ValueError):
     from astra_utils import url_maker, helper
@@ -22,6 +24,8 @@ except (ImportError, ValueError):
     from subdomain_scanner import run_subdomain_scan
     from network_scanner import run_network_scan
     from endpoint_scanner import run_endpoint_scan
+    from ping_scanner import run_ping_scan
+    from iso_scanner import run_iso_scan
     from style import logo
 
 def is_ip_or_network(target):
@@ -87,10 +91,18 @@ def run_astra(target='', ref='123', return_results=False, cancel_event=None, sca
         scan_type = args_namespace.type
 
     # Dispatch logic
-    if scan_type == 'endpoint_scan':
+    if scan_type in ("endpoint_scan", "Endpoint Scan"):
         print(f"[*] Detected Endpoint Scan Task")
         return run_endpoint_scan(target, ref, return_results, cancel_event)
-    
+
+    if scan_type in ("ping_only", "Ping Only", "ping only"):
+        print(f"[*] Detected Ping Only Task")
+        return run_ping_scan(target, ref, return_results, cancel_event)
+
+    if scan_type in ("iso", "ISO", "iso_27001", "ISO 27001"):
+        print(f"[*] Detected ISO 27001 Website Assessment")
+        return run_iso_scan(target, ref, return_results, cancel_event)
+
     is_network = is_ip_or_network(target)
     
     if is_network:

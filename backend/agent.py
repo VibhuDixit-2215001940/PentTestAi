@@ -6,7 +6,7 @@ import ipaddress
 import functools
 
 # --- Constants & Early Config ---
-CURRENT_VERSION = "1.2.6" # BUILD_INJECT_VERSION
+CURRENT_VERSION = "1.2.7" # BUILD_INJECT_VERSION
 DEFAULT_BACKEND_URL = "http://BA_PLACEHOLDER_URL/api/agent" # BUILD_INJECT_URL
 CREATE_NO_WINDOW = 0x08000000 # Windows flag to hide CMD/PowerShell windows
 AGENT_PRODUCT_NAME = "PentestAI Agent"
@@ -864,13 +864,21 @@ class PentestAIAgent:
             
             # Identify scan type for specific timeouts
             is_network = False
+            is_ping = False
             if scan_type:
-                if scan_type.lower() in ["network_scan", "network scan"]:
+                st = scan_type.lower()
+                if st in ["network_scan", "network scan"]:
                     is_network = True
+                elif st in ["ping_only", "ping only"]:
+                    is_ping = True
 
             if is_network:
                 logging.info(f"Setting 75-minute timeout for network scan {task_id}")
                 timeout_timer = threading.Timer(75 * 60, lambda: cancel_event.set())
+                timeout_timer.start()
+            elif is_ping:
+                logging.info(f"Setting 20-minute timeout for ping-only scan {task_id}")
+                timeout_timer = threading.Timer(20 * 60, lambda: cancel_event.set())
                 timeout_timer.start()
             elif scan_type and "endpoint" in scan_type.lower():
                 logging.info(f"Setting 15-minute timeout for endpoint scan {task_id}")

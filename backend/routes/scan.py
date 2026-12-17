@@ -143,10 +143,12 @@ async def create_webscan(
 
         uid = parse_uuid(user_id, "user id")
 
-        if data.type == "Web Application" and not is_valid_url(data.target):
+        if data.type in ("Web Application", "ISO") and not is_valid_url(data.target):
             raise HTTPException(status_code=400, detail=f"Invalid target URL: {data.target}")
 
-        if data.type == "Network Scan" and not is_valid_ip(data.target):
+        if data.type in ("Network Scan", "Ping Only", "Host Discovery") and not is_valid_ip(
+            data.target
+        ):
             raise HTTPException(status_code=400, detail=f"Invalid target IP: {data.target}")
 
         user = await db.get(User, uid)

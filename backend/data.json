@@ -9,10 +9,10 @@
   },
   {
     "name": "Ping Only",
-    "description": "Identifies open ports on a target system.",
+    "description": "Finds which hosts on a target IP/CIDR respond to ping discovery.",
     "type": "Discovery",
     "image": "/images/ping.png",
-    "coming_soon": true,
+    "coming_soon": false,
     "premium_feat": false
   },
   {
@@ -25,10 +25,10 @@
   },
   {
     "name": "ISO",
-    "description": "Monitors private network addresses.",
+    "description": "Assess a website against ISO 27001:2022 Annex A controls (TLS, headers, app security signals).",
     "type": "Compliance",
     "image": "/images/ISO.png",
-    "coming_soon": true,
+    "coming_soon": false,
     "premium_feat": false
   },
   {

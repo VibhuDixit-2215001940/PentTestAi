@@ -43,7 +43,7 @@ export default function NotificationDrawer({
   if (!mounted) return null;
 
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Notifications">
+    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Notifications">
       <button
         type="button"
         className={`absolute inset-0 bg-black/45 backdrop-blur-[2px] transition-opacity duration-300 ${

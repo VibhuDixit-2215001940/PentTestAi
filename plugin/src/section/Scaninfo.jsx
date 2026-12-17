@@ -36,7 +36,9 @@ const Scaninfo = () => {
   const [downloadingAgent, setDownloadingAgent] = useState(false);
 
   const needsAgent =
-    scanData.type === "Network Scan" || scanData.type === "Endpoint Scan";
+    scanData.type === "Network Scan" ||
+    scanData.type === "Endpoint Scan" ||
+    scanData.type === "Ping Only";
 
   const handleDownloadAgent = async () => {
     setDownloadingAgent(true);
@@ -71,7 +73,12 @@ const Scaninfo = () => {
   useEffect(() => {
     let statusInterval;
     const checkStatus = async () => {
-      if (scanData.type !== "Network Scan" && scanData.type !== "Endpoint Scan") return;
+      if (
+        scanData.type !== "Network Scan" &&
+        scanData.type !== "Endpoint Scan" &&
+        scanData.type !== "Ping Only"
+      )
+        return;
       try {
         const res = await getAPI("/agent/online-status");
         setAgentStatus(res);
@@ -80,7 +87,11 @@ const Scaninfo = () => {
         setAgentStatus({ is_online: false, agent_name: null });
       }
     };
-    if (scanData.type === "Network Scan" || scanData.type === "Endpoint Scan") {
+    if (
+      scanData.type === "Network Scan" ||
+      scanData.type === "Endpoint Scan" ||
+      scanData.type === "Ping Only"
+    ) {
       checkStatus();
       statusInterval = setInterval(checkStatus, 5000);
     }
@@ -147,17 +158,27 @@ const Scaninfo = () => {
   const startScan = async () => {
     if (isScanning) return;
 
-    if (scanData.type === "Network Scan" || scanData.type === "Endpoint Scan") {
+    if (
+      scanData.type === "Network Scan" ||
+      scanData.type === "Endpoint Scan" ||
+      scanData.type === "Ping Only"
+    ) {
       if (!agentStatus.is_online) {
         toast.error("Agent is offline. Start the agent first.");
         return;
       }
       const toastId = toast.loading("Assigning task to agent…");
       try {
+        const scanTypeKey =
+          scanData.type === "Endpoint Scan"
+            ? "endpoint_scan"
+            : scanData.type === "Ping Only"
+              ? "ping_only"
+              : "network_scan";
         const response = await postAPI("/agent/assign-task", {
           scan_id: scanId,
           target: scanData.target || "",
-          scan_type: scanData.type === "Endpoint Scan" ? "endpoint_scan" : "network_scan",
+          scan_type: scanTypeKey,
         });
         const newRefId = response.ref_id;
         toast.success(`Task assigned to ${response.agent_name || "agent"}`, { id: toastId });
@@ -280,7 +301,9 @@ const Scaninfo = () => {
           <h1 className="page-title">{scanData.scan_name || "Untitled scan"}</h1>
           <p className="page-sub">Review configuration, start a run, and open past reports.</p>
         </div>
-        {(scanData.type === "Network Scan" || scanData.type === "Endpoint Scan") && (
+        {(scanData.type === "Network Scan" ||
+          scanData.type === "Endpoint Scan" ||
+          scanData.type === "Ping Only") && (
           <span
             className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
               agentStatus.is_online

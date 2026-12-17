@@ -11,8 +11,10 @@ import NewScans from '../section/NewScans.jsx';
 import HelpDesk from '../section/HelpDesk.jsx';
 import HostDiscovery from '../section/HostDiscovery.jsx';
 import NetworkScan from '../section/NetworkScan.jsx';
+import PingOnly from '../section/PingOnly.jsx';
 import WebApplication from '../section/WebApplication.jsx';
 import EndpointScan from '../section/EndpointScan.jsx';
+import Iso from '../section/Iso.jsx';
 
 const Panel = () => {
   const routes = [
@@ -26,9 +28,11 @@ const Panel = () => {
     { path: 'newscan', element: <NewScans /> },
     { path: 'newscan/hostDiscovery', element: <HostDiscovery /> },
     { path: 'newscan/hostdiscovery', element: <HostDiscovery /> },
+    { path: 'newscan/pingonly', element: <PingOnly /> },
     { path: 'newscan/networkscan', element: <NetworkScan /> },
     { path: 'newscan/webapplication', element: <WebApplication /> },
     { path: 'newscan/endpointscan', element: <EndpointScan /> },
+    { path: 'newscan/iso', element: <Iso /> },
     { path: 'helpcenter&faq', element: <HelpDesk /> },
   ];
 

@@ -22,6 +22,7 @@ from models import (
 )
 from models.base import get_ist_time
 from astra_scripts.formating import generate_report, Network_generate_report, Device_generate_report
+from astra_scripts.ping_scanner import Ping_generate_report
 from astra_scripts.Astra import is_ip_or_network
 from config import config
 from utils.scanner import success_messages, failure_messages
@@ -424,7 +425,11 @@ async def assign_task(
         scan_type=(
             "endpoint_scan"
             if scan.type == "Endpoint Scan"
-            else ("network_scan" if is_ip_or_network(data.target) else "web_scan")
+            else (
+                "ping_only"
+                if scan.type == "Ping Only"
+                else ("network_scan" if is_ip_or_network(data.target) else "web_scan")
+            )
         ),
         status="pending",
     )
@@ -542,6 +547,8 @@ async def receive_report(
                         resource_path=resource_path,
                         write_path=None,
                     )
+                elif task.scan_type == "ping_only":
+                    html_content = Ping_generate_report(payload.results)
                 else:
                     html_content = generate_report(
                         payload.results,

@@ -304,6 +304,7 @@ def _run_native_scan(
     target: str,
     scan_result_id: str,
     cancel_event: threading.Event = None,
+    scan_type: str = None,
 ):
     astra_file = os.path.join(astra_scripts_resource_path, "Astra.py")
 
@@ -315,12 +316,19 @@ def _run_native_scan(
     sys.modules["astra_module"] = astra_module
     spec.loader.exec_module(astra_module)
 
+    dispatch_type = None
+    if scan_type == "ISO":
+        dispatch_type = "iso"
+    elif scan_type == "Web Application":
+        dispatch_type = "web_scan"
+
     if hasattr(astra_module, "run_astra"):
         return astra_module.run_astra(
             rf"{target}",
             scan_result_id,
             return_results=True,
             cancel_event=cancel_event,
+            scan_type=dispatch_type,
         )
     else:
         raise AttributeError("run_astra function not found in Astra.py")
@@ -356,6 +364,7 @@ async def run_scan_task(scan_result_id, scan_type: str):
                 target,
                 str(scan_result_id),
                 cancel_event,
+                scan_type,
             )
 
             if scan_data_tuple:

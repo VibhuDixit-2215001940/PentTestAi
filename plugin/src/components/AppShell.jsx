@@ -6,6 +6,7 @@ import Logo from "../assets/PentestAI.svg";
 import { HiOutlineBell, HiOutlineMenuAlt3, HiX } from "react-icons/hi";
 import Lightfall from "./Lightfall";
 import NotificationDrawer from "./NotificationDrawer";
+import AssistantChat from "./AssistantChat";
 
 const primaryLinks = [
   { to: "/panel/dashboard", label: "Overview" },
@@ -81,8 +82,8 @@ export default function AppShell({ children, mode = "app" }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-black text-ink relative">
-      {/* Full-page Lightfall on black (incl. under navbar). */}
+    <div className="h-screen overflow-hidden flex flex-col bg-black text-ink relative">
+      {/* Full-page Lightfall on black (visible through transparent navbar too). */}
       {mode === "app" && (
         <div
           className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
@@ -118,8 +119,8 @@ export default function AppShell({ children, mode = "app" }) {
         </div>
       )}
 
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-transparent">
-        <div className="max-w-[1200px] mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-4">
+      <header className="relative z-50 shrink-0 border-b border-white/10 bg-transparent">
+        <div className="relative z-10 max-w-[1200px] mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-4">
           <button
             type="button"
             className="flex items-center gap-2.5 shrink-0"
@@ -236,8 +237,10 @@ export default function AppShell({ children, mode = "app" }) {
         )}
       </header>
 
-      <main className="app-shell-main relative z-10 flex-1 w-full max-w-[1200px] mx-auto px-4 md:px-6 py-8">
-        {children}
+      <main className="app-shell-main relative z-10 flex-1 min-h-0 overflow-y-auto w-full">
+        <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-8">
+          {children}
+        </div>
       </main>
 
       <NotificationDrawer
@@ -249,6 +252,8 @@ export default function AppShell({ children, mode = "app" }) {
         onAcknowledgeAll={acknowledgeAll}
         onOpenFullInbox={openFullInbox}
       />
+
+      <AssistantChat />
     </div>
   );
 }

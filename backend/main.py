@@ -101,9 +101,11 @@ app.include_router(agent_router, prefix="/api") # For frontend (/api/agent/onlin
 for router in api_router:
     app.include_router(router) # Standard inclusion (e.g., /agent, /scans, etc.)
 
-# Alias with /api prefix for contact (frontend / production proxies)
+# Alias with /api prefix for contact / chat (frontend / production proxies)
 from routes.contact import router as contact_router  # noqa: E402
+from routes.chat import router as chat_router  # noqa: E402
 app.include_router(contact_router, prefix="/api")
+app.include_router(chat_router, prefix="/api")
 
 if __name__ == "__main__":
     import uvicorn
